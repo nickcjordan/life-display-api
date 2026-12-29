@@ -10,7 +10,7 @@ One TypeScript Lambda sits behind API Gateway and serves three endpoints. Everyt
 |----------|-------------|
 | `GET /weather` | Current conditions, 12-hour hourly forecast, 8-day daily forecast |
 | `GET /time` | Current time, date, greeting (e.g., "Good afternoon") |
-| `GET /news` | Top 10 news headlines |
+| `GET /news` | Eight headlines with a short description, taken in turn from the outlets in `lambda/src/config/news-sources.ts` |
 | `GET /home` | The home dashboard in one small response: date, current weather, the next twelve hours in two-hour steps, tomorrow, and the top three headlines. Carries a `contentHash` that changes only when something shown changes |
 
 All endpoints require the `x-api-key` header.
@@ -20,7 +20,17 @@ All endpoints require the `x-api-key` header.
 | Service | Used for |
 |---------|----------|
 | [OpenWeatherMap One Call API 3.0](https://openweathermap.org/api/one-call-3) | Weather data |
-| [GNews API](https://gnews.io) | News headlines |
+| The RSS feeds of NPR, BBC News, The Texas Tribune and Ars Technica | News headlines. No key or quota; the list is in `lambda/src/config/news-sources.ts` |
+
+## News
+
+The news comes from outlets you choose, not from an aggregator. `lambda/src/config/news-sources.ts` lists each outlet's name, topic and feed URL. Headlines are taken in turn, one from each outlet, so the home screen's three headlines are the leading story of the first three outlets in the list.
+
+- To change what the display shows, edit that list and push.
+- An outlet that cannot be reached is left out; the others still show.
+- Stories more than three days old are left out.
+- Text is converted to plain ASCII, because the display's fonts have nothing else: curly quotes and dashes become straight ones and accents are dropped.
+- Headlines are reused for ten minutes while the Lambda stays warm.
 
 ## Secrets
 
@@ -29,7 +39,6 @@ No secret is stored in this repo, in a git-ignored file, or in a Terraform varia
 | Parameter | Set by | Read by |
 |-----------|--------|---------|
 | `/life-display/openweather-api-key` | You, by hand | Lambda, at runtime |
-| `/life-display/gnews-api-key` | You, by hand | Lambda, at runtime |
 | `/life-display/wifi-ssid` | You, by hand | Firmware `scripts/gen-secrets.ps1` |
 | `/life-display/wifi-password` | You, by hand | Firmware `scripts/gen-secrets.ps1` |
 | `/life-display/api-key` | Terraform | Firmware `scripts/gen-secrets.ps1` |

@@ -1,78 +1,192 @@
-import { jsonResponse } from './helpers';
-
-jest.mock('../src/services/secrets.service', () => ({
-  getSecret: jest.fn(async () => 'test-gnews-key'),
+jest.mock('../src/config/news-sources', () => ({
+  NEWS_SOURCES: [
+    { name: 'Alpha', topic: 'National', feedUrl: 'https://alpha.example/rss' },
+    { name: 'Beta', topic: 'World', feedUrl: 'https://beta.example/rss' },
+    { name: 'Gamma', topic: 'Technology', feedUrl: 'https://gamma.example/rss' },
+  ],
 }));
 
 import { newsService } from '../src/services/news.service';
-import { getSecret } from '../src/services/secrets.service';
 
 const fetchMock = jest.fn();
 global.fetch = fetchMock as unknown as typeof fetch;
 
-const gnewsPayload = {
-  totalArticles: 2,
-  articles: [
-    {
-      title: 'First headline',
-      description: 'First blurb',
-      content: 'ignored',
-      url: 'https://example.com/1',
-      image: 'https://example.com/1.png',
-      publishedAt: '2026-01-31T06:31:20Z',
-      source: { name: 'Example News', url: 'https://example.com' },
-    },
-    {
-      title: 'Second headline',
-      description: null,
-      content: 'ignored',
-      url: 'https://example.com/2',
-      image: 'https://example.com/2.png',
-      publishedAt: '2026-01-31T07:00:00Z',
-      source: { name: 'Other Source', url: 'https://example.org' },
-    },
-  ],
-};
+const NOW = new Date('2026-12-29T21:00:00.000Z');
+
+interface Story {
+  title: string;
+  description?: string;
+  date?: string;
+}
+
+function feed(stories: Story[]): string {
+  const items = stories
+    .map(
+      (story) => `<item>
+        <title><![CDATA[${story.title}]]></title>
+        <description><![CDATA[${story.description ?? 'About ' + story.title}]]></description>
+        <pubDate>${story.date ?? 'Tue, 29 Dec 2026 18:00:00 GMT'}</pubDate>
+        <link>https://example.com/${encodeURIComponent(story.title)}</link>
+      </item>`
+    )
+    .join('\n');
+  return `<?xml version="1.0"?><rss version="2.0"><channel><title>Feed</title>${items}</channel></rss>`;
+}
+
+function xmlResponse(body: string, status = 200): Response {
+  return { ok: status === 200, status, statusText: status === 200 ? 'OK' : 'Error', text: async () => body } as unknown as Response;
+}
+
+/** Answers each outlet's feed URL with the given body, status or error. */
+function serve(feeds: Record<string, string | number | Error>): void {
+  fetchMock.mockImplementation(async (url: string) => {
+    const host = new URL(url).hostname.split('.')[0];
+    const answer = feeds[host];
+    if (answer instanceof Error) throw answer;
+    if (typeof answer === 'number') return xmlResponse('', answer);
+    return xmlResponse(answer);
+  });
+}
+
+const numbered = (prefix: string, count: number): Story[] =>
+  Array.from({ length: count }, (_, i) => ({ title: `${prefix} story ${i + 1}` }));
 
 describe('newsService', () => {
-  it('maps GNews articles to the shape the display expects', async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse(gnewsPayload));
+  beforeEach(() => {
+    fetchMock.mockReset();
+    newsService.clearCache();
+  });
 
-    const result = await newsService.getNewsData();
+  it('takes one story from each outlet in turn, eight in all', async () => {
+    serve({ alpha: feed(numbered('Alpha', 5)), beta: feed(numbered('Beta', 5)), gamma: feed(numbered('Gamma', 5)) });
 
-    expect(result.viewType).toBe('news');
-    expect(result.articles).toEqual([
-      {
-        title: 'First headline',
-        description: 'First blurb',
-        source: 'Example News',
-        url: 'https://example.com/1',
-        publishedAt: '2026-01-31T06:31:20Z',
-      },
-      {
-        title: 'Second headline',
-        description: '',
-        source: 'Other Source',
-        url: 'https://example.com/2',
-        publishedAt: '2026-01-31T07:00:00Z',
-      },
+    const news = await newsService.getNewsData(NOW);
+
+    expect(news.viewType).toBe('news');
+    expect(news.timestamp).toBe(NOW.toISOString());
+    expect(news.articles.map((article) => article.title)).toEqual([
+      'Alpha story 1',
+      'Beta story 1',
+      'Gamma story 1',
+      'Alpha story 2',
+      'Beta story 2',
+      'Gamma story 2',
+      'Alpha story 3',
+      'Beta story 3',
     ]);
   });
 
-  it('sends the key it got from the secret store', async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse(gnewsPayload));
+  it('labels each story with its outlet and topic', async () => {
+    serve({ alpha: feed(numbered('Alpha', 1)), beta: feed(numbered('Beta', 1)), gamma: feed(numbered('Gamma', 1)) });
 
-    await newsService.getNewsData();
+    const news = await newsService.getNewsData(NOW);
 
-    expect(getSecret).toHaveBeenCalledTimes(1);
-    const url = fetchMock.mock.calls[0][0] as string;
-    expect(url).toContain('apikey=test-gnews-key');
-    expect(url).toContain('max=10');
+    expect(news.articles[1]).toEqual({
+      title: 'Beta story 1',
+      description: 'About Beta story 1',
+      source: 'Beta',
+      topic: 'World',
+      url: 'https://example.com/Beta%20story%201',
+      publishedAt: '2026-12-29T18:00:00.000Z',
+    });
   });
 
-  it('throws when GNews answers with an error status', async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse({ errors: ['nope'] }, 403));
+  it('sends text the display can draw', async () => {
+    serve({
+      alpha: feed([{ title: 'Ant\u00F3nio\u2019s \u201Cbig\u201D day \u2014 live', description: '<p>Caf\u00E9 &amp; more\u2026</p>' }]),
+      beta: feed(numbered('Beta', 1)),
+      gamma: feed(numbered('Gamma', 1)),
+    });
 
-    await expect(newsService.getNewsData()).rejects.toThrow('GNews API error: 403');
+    const [first] = (await newsService.getNewsData(NOW)).articles;
+
+    expect(first.title).toBe('Antonio\'s "big" day - live');
+    expect(first.description).toBe('Cafe & more...');
+  });
+
+  it('shortens a long description at a word', async () => {
+    const long = 'word '.repeat(120).trim();
+    serve({ alpha: feed([{ title: 'Long one', description: long }]), beta: 500, gamma: 500 });
+
+    const [first] = (await newsService.getNewsData(NOW)).articles;
+
+    expect(first.description.length).toBeLessThanOrEqual(260);
+    expect(first.description.endsWith('word...')).toBe(true);
+  });
+
+  it('leaves out stories more than three days old', async () => {
+    serve({
+      alpha: feed([
+        { title: 'Old news', date: 'Fri, 25 Dec 2026 12:00:00 GMT' },
+        { title: 'Fresh news', date: 'Tue, 29 Dec 2026 12:00:00 GMT' },
+      ]),
+      beta: 500,
+      gamma: 500,
+    });
+
+    const news = await newsService.getNewsData(NOW);
+    expect(news.articles.map((article) => article.title)).toEqual(['Fresh news']);
+  });
+
+  it('does not repeat a headline two outlets both carry', async () => {
+    serve({
+      alpha: feed([{ title: 'Storm hits the coast' }, { title: 'Alpha second' }]),
+      beta: feed([{ title: 'STORM HITS THE COAST!' }, { title: 'Beta second' }]),
+      gamma: 500,
+    });
+
+    const news = await newsService.getNewsData(NOW);
+    expect(news.articles.map((article) => article.title)).toEqual(['Storm hits the coast', 'Alpha second', 'Beta second']);
+  });
+
+  it('carries on without an outlet that fails, times out or sends something else', async () => {
+    serve({ alpha: 403, beta: new Error('The operation was aborted due to timeout'), gamma: feed(numbered('Gamma', 2)) });
+
+    const news = await newsService.getNewsData(NOW);
+    expect(news.articles.map((article) => article.source)).toEqual(['Gamma', 'Gamma']);
+
+    newsService.clearCache();
+    serve({ alpha: '<html>Access denied</html>', beta: feed(numbered('Beta', 1)), gamma: 500 });
+    expect((await newsService.getNewsData(NOW)).articles.map((article) => article.source)).toEqual(['Beta']);
+  });
+
+  it('throws when no outlet can be reached and nothing was fetched before', async () => {
+    serve({ alpha: 500, beta: 500, gamma: 500 });
+    await expect(newsService.getNewsData(NOW)).rejects.toThrow('No news source could be reached');
+  });
+
+  it('reuses the headlines for ten minutes, then fetches again', async () => {
+    serve({ alpha: feed(numbered('Alpha', 1)), beta: feed(numbered('Beta', 1)), gamma: feed(numbered('Gamma', 1)) });
+
+    await newsService.getNewsData(NOW);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    const nineMinutesOn = new Date(NOW.getTime() + 9 * 60 * 1000);
+    const again = await newsService.getNewsData(nineMinutesOn);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(again.timestamp).toBe(nineMinutesOn.toISOString());
+
+    await newsService.getNewsData(new Date(NOW.getTime() + 11 * 60 * 1000));
+    expect(fetchMock).toHaveBeenCalledTimes(6);
+  });
+
+  it('falls back to the last headlines when every outlet fails later', async () => {
+    serve({ alpha: feed(numbered('Alpha', 1)), beta: 500, gamma: 500 });
+    await newsService.getNewsData(NOW);
+
+    serve({ alpha: 500, beta: 500, gamma: 500 });
+    const later = await newsService.getNewsData(new Date(NOW.getTime() + 60 * 60 * 1000));
+
+    expect(later.articles.map((article) => article.title)).toEqual(['Alpha story 1']);
+  });
+
+  it('asks each outlet with a generic user agent and a time limit', async () => {
+    serve({ alpha: feed(numbered('Alpha', 1)), beta: feed(numbered('Beta', 1)), gamma: feed(numbered('Gamma', 1)) });
+    await newsService.getNewsData(NOW);
+
+    const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://alpha.example/rss');
+    expect((options.headers as Record<string, string>)['User-Agent']).toBe('life-display/1.0');
+    expect(options.signal).toBeDefined();
   });
 });

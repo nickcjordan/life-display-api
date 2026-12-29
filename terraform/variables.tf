@@ -65,19 +65,6 @@ variable "timezone" {
   default     = "America/Chicago"
 }
 
-# News Configuration
-variable "news_country" {
-  description = "Country code for news headlines (e.g., us, gb, ca)"
-  type        = string
-  default     = "us"
-}
-
-variable "news_lang" {
-  description = "Language code for news headlines (e.g., en, es, fr)"
-  type        = string
-  default     = "en"
-}
-
 # Secrets
 # The secret values themselves are not Terraform variables. They live in SSM
 # Parameter Store under this prefix and are read by the Lambda at runtime.
