@@ -20,7 +20,7 @@ resource "aws_iam_role_policy_attachment" "lambda_logs" {
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
 }
 
-# Let the Lambda read (and decrypt) only the two third-party API keys it uses.
+# Let the Lambda read (and decrypt) only the one third-party API key it uses.
 # No kms:Decrypt statement is needed: the parameters use the AWS-managed
 # aws/ssm key, whose key policy already allows decryption through SSM for
 # principals in this account that are allowed to read the parameter.
@@ -35,7 +35,6 @@ resource "aws_iam_role_policy" "lambda_read_secrets" {
       Action = "ssm:GetParameter"
       Resource = [
         "${local.ssm_arn_prefix}${local.ssm_openweather_api_key}",
-        "${local.ssm_arn_prefix}${local.ssm_gnews_api_key}",
       ]
     }]
   })
@@ -65,9 +64,6 @@ resource "aws_lambda_function" "config_handler" {
       LONGITUDE                           = var.longitude
       LOCATION_NAME                       = var.location_name
       TIMEZONE                            = var.timezone
-      GNEWS_API_KEY_PARAM                 = local.ssm_gnews_api_key
-      NEWS_COUNTRY                        = var.news_country
-      NEWS_LANG                           = var.news_lang
       AWS_NODEJS_CONNECTION_REUSE_ENABLED = "1" # Performance optimization
       LOG_LEVEL                           = var.environment == "prod" ? "info" : "debug"
     }

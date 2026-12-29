@@ -11,9 +11,13 @@ on one laptop: `terraform/terraform.tfstate`, `terraform/terraform.tfvars`
 and the firmware's `src/config/secrets.h`. That is no longer the case:
 
 - Terraform state is in the S3 bucket `life-display-terraform-state`.
-- The OpenWeatherMap and GNews keys are in SSM Parameter Store and are read
-  by the Lambda at runtime. They are not Terraform variables, so they are not
-  in state or in the Lambda's environment.
+- The OpenWeatherMap key is in SSM Parameter Store and is read by the Lambda
+  at runtime. It is not a Terraform variable, so it is not in state or in the
+  Lambda's environment.
+- News comes from the RSS feeds listed in `lambda/src/config/news-sources.ts`.
+  GNews was dropped on 2026-12-29: its top headlines were mostly tabloid and
+  local-TV stories and it cannot filter by outlet. Its key is still in SSM at
+  `/life-display/gnews-api-key`, unused.
 - `terraform.tfvars` is optional and holds no secrets.
 - The firmware's `secrets.h` is generated from Parameter Store by a script.
 

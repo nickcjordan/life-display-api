@@ -44,6 +44,7 @@ function newsFixture() {
       title: `Headline ${n}`,
       description: `Blurb ${n}`,
       source: `Source ${n}`,
+      topic: 'National',
       url: `https://example.com/${n}`,
       publishedAt: '2026-12-29T18:00:00Z',
     })),
@@ -123,7 +124,7 @@ describe('homeService', () => {
   });
 
   it('still answers when news fails', async () => {
-    getNews.mockRejectedValue(new Error('GNews API error: 403 Forbidden'));
+    getNews.mockRejectedValue(new Error('No news source could be reached'));
 
     const home = await homeService.getHomeData(NOW);
     expect(home.weather).not.toBeNull();

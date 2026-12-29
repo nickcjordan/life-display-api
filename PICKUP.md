@@ -25,7 +25,7 @@ Both repos are public, and real keys were committed to this one in commits `af90
 - [ ] **OpenWeatherMap, older key.** Delete it on the same page if it still exists.
 - [ ] **API Gateway key.** Run `terraform apply -replace="aws_api_gateway_api_key.esp32_key"` from `terraform/`. Check the plan also recreates the usage plan association and updates `/life-display/api-key`.
 - [ ] **Firmware.** Regenerate `secrets.h` with `scripts/gen-secrets.ps1` in `life-display` and reflash. The device stops getting data as soon as the old API key is replaced.
-- [ ] **GNews key.** It was never committed, so it does not need rotating.
+- [x] **GNews key.** It was never committed, and GNews is no longer used. The parameter `/life-display/gnews-api-key` can be deleted.
 - [ ] Optional: rewrite history to remove the old values (for example with `git filter-repo`) and force-push. This is tidiness only once the keys are rotated.
 
 ### 2. Remaining cleanup in this repo
