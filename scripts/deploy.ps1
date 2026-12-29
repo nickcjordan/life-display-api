@@ -13,7 +13,7 @@ Write-Host "Step 1: Building Lambda function..." -ForegroundColor Yellow
 Set-Location lambda
 
 Write-Host "Installing dependencies..."
-npm install
+npm ci
 
 Write-Host "Compiling TypeScript..."
 npm run build
@@ -83,20 +83,13 @@ terraform output -raw time_endpoint
 Write-Host ""
 Write-Host ""
 
-Write-Host "API Key (SAVE THIS SECURELY):" -ForegroundColor Yellow
-terraform output -raw api_key_value
-Write-Host ""
-Write-Host ""
-
 Write-Host "Lambda Function Name:" -ForegroundColor Yellow
 terraform output -raw lambda_function_name
 Write-Host ""
 Write-Host ""
 
-Write-Host "Test your API with:" -ForegroundColor Cyan
-$apiKey = terraform output -raw api_key_value
-$weatherEndpoint = terraform output -raw weather_endpoint
-Write-Host "curl -H `"x-api-key: $apiKey`" $weatherEndpoint" -ForegroundColor Gray
+Write-Host "The API key is not printed here. It is stored in SSM Parameter Store:" -ForegroundColor Cyan
+Write-Host "aws ssm get-parameter --name /life-display/api-key --with-decryption --query Parameter.Value --output text" -ForegroundColor Gray
 Write-Host ""
 
 # Clean up plan file

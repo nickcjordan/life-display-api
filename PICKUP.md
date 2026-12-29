@@ -1,101 +1,36 @@
 # Where to pick up
 
-Written 2026-12-29 when development moved to a new machine. This covers both
-`life-display-api` (this repo) and `life-display` (the ESP32 firmware).
-Background detail is in `DEV_CONTEXT.md` in each repo. Delete this file once
-the list is done.
+Covers both `life-display-api` (this repo) and `life-display` (the ESP32 firmware). Background detail is in `DEV_CONTEXT.md` in each repo. Delete this file once the list is done.
 
-## 1. Bring three files over from the old machine
+## Done on 2026-12-29
 
-These are git-ignored and exist only on the old laptop. Copy them privately
-(USB stick, password manager, encrypted share). Do not commit them.
+- [x] Terraform state moved to S3 (`life-display-terraform-state`). Verified with a no-change plan against the deployed resources.
+- [x] OpenWeatherMap key, GNews key and WiFi credentials stored in SSM Parameter Store under `/life-display/`.
+- [x] Lambda and Terraform changed to read the two API keys from Parameter Store at runtime. Terraform no longer has secret variables, and `terraform.tfvars` is no longer needed.
+- [x] Real keys and the live URL removed from `postman_collection.json`, `postman_collection_openweathermap.json` and `terraform/terraform.tfvars.example`.
+- [x] Lock files (`lambda/package-lock.json`, `terraform/.terraform.lock.hcl`) committed; `.claude/settings.local.json` untracked.
+- [x] Lambda runtime moved from Node 18 to Node 22 in Terraform.
 
-| File | Needed for |
-|---|---|
-| `life-display-api/terraform/terraform.tfstate` | Terraform's record of what is deployed. Without it, `terraform apply` tries to create everything a second time |
-| `life-display-api/terraform/terraform.tfvars` | The OpenWeatherMap and GNews keys and the location settings |
-| `life-display/src/config/secrets.h` | WiFi credentials, API URL and API key for the firmware |
+## Still to do
 
-If the state file cannot be recovered, do not run `terraform apply` from a
-fresh clone. Either `terraform import` the existing resources or destroy them
-in the AWS console and redeploy from scratch.
+### 1. Deploy the changes above
 
-## 2. Rotate the exposed keys
+- [ ] Run `.\scripts\deploy.ps1`. The plan should show three resources added (an IAM policy and two SSM parameters) and the Lambda updated in place.
+- [ ] Check `/weather`, `/time` and `/news` still answer.
 
-Both repos are public, and real keys were committed to this one in commits
-`af907c6` and `c612e7b`. Editing the files does not remove them from git
-history, so the keys themselves must be replaced.
+### 2. Rotate the keys that were public
 
-- [ ] **OpenWeatherMap, current key.** Committed in
-      `postman_collection_openweathermap.json`. On openweathermap.org, under
-      API keys, generate a new key and delete the old one. Put the new key in
-      `terraform.tfvars` as `openweather_api_key`.
-- [ ] **OpenWeatherMap, older key.** Committed in
-      `terraform/terraform.tfvars.example`. Delete it on the same page if it
-      still exists.
-- [ ] **API Gateway key.** Committed in `postman_collection.json`, together
-      with the real API URL. With the state file in place, run from
-      `terraform/`:
+Both repos are public, and real keys were committed to this one in commits `af907c6` and `c612e7b`. Removing them from the files does not remove them from git history, so the keys themselves must be replaced.
 
-      ```powershell
-      terraform apply -replace="aws_api_gateway_api_key.esp32_key"
-      terraform output -raw api_key_value
-      ```
+- [ ] **OpenWeatherMap, current key.** On openweathermap.org, under API keys, generate a new key and delete the old one. Store the new key with the `aws ssm put-parameter` command in the README. No redeploy is needed.
+- [ ] **OpenWeatherMap, older key.** Delete it on the same page if it still exists.
+- [ ] **API Gateway key.** Run `terraform apply -replace="aws_api_gateway_api_key.esp32_key"` from `terraform/`. Check the plan also recreates the usage plan association and updates `/life-display/api-key`.
+- [ ] **Firmware.** Regenerate `secrets.h` with `scripts/gen-secrets.ps1` in `life-display` and reflash. The device stops getting data as soon as the old API key is replaced.
+- [ ] **GNews key.** It was never committed, so it does not need rotating.
+- [ ] Optional: rewrite history to remove the old values (for example with `git filter-repo`) and force-push. This is tidiness only once the keys are rotated.
 
-      Terraform should also recreate the usage plan association
-      (`aws_api_gateway_usage_plan_key.esp32_key_association`); check the plan
-      shows that before approving. Without the state file, delete and recreate
-      the key in the AWS console under API Gateway, API keys, and attach it to
-      the usage plan.
-- [ ] **Redeploy** with `.\scripts\deploy.ps1` so the Lambda picks up the new
-      OpenWeatherMap key.
-- [ ] **Update the firmware.** Put the new API key in
-      `life-display/src/config/secrets.h` as `API_KEY` and reflash the device.
-      It will stop getting data as soon as the old key is replaced.
-- [ ] **GNews key.** It was not found in either repo, so it does not need
-      rotating unless it was shared some other way.
+### 3. Remaining cleanup in this repo
 
-## 3. Clean the committed files
-
-- [ ] Replace the real values in `postman_collection.json`,
-      `postman_collection_openweathermap.json` and
-      `terraform/terraform.tfvars.example` with placeholders such as
-      `your-api-key-here`. Use Postman variables for the key and base URL.
-- [ ] Add `gnews_api_key = "your-gnews-key-here"` to
-      `terraform.tfvars.example`. It is missing, and without that variable a
-      deploy succeeds but `/news` does not work.
-- [ ] Optional: rewrite history to remove the old values (for example with
-      `git filter-repo`) and force-push. This is tidiness only once the keys
-      are rotated.
-
-## 4. Fix the fragile setup
-
-- [ ] **Move Terraform state to S3.** Create a bucket, enable the
-      `backend "s3"` block in `terraform/main.tf`, then run
-      `terraform init -migrate-state`. This ends the dependency on one
-      machine's disk.
-- [ ] **Commit the lock files.** `package-lock.json` and
-      `.terraform.lock.hcl` are git-ignored, so dependency versions differ
-      between machines. Remove them from `.gitignore` and commit them.
-- [ ] **Make the checks runnable.** In `lambda/`, `npm run build` passes, but
-      `npm run lint` fails (no ESLint config) and `npm test` fails (no test
-      files). There is no `typecheck` script.
-- [ ] **Stop tracking `.claude/settings.local.json`** in this repo; it is
-      machine-specific.
-
-## 5. Firmware repo (`life-display`)
-
-- [ ] Install PlatformIO and run `pio run`. The last commit from the old
-      machine was never compile-checked because PlatformIO was broken there.
-- [ ] Add `src/config/secrets.h.template` with placeholder values. The READMEs
-      refer to it but it does not exist.
-- [ ] Add `.claude/settings.local.json` to `.gitignore`.
-- [ ] Rebuild the firmware Postman collection if wanted. The old one
-      (`ESP32_Weather_API.postman_collection.json`) was left off GitHub because
-      it held the live API key.
-
-## 6. Then resume development
-
-Work stopped on 2026-01-31 with the weather, time and news views built
-against `/weather`, `/time` and `/news`. See the timeline in each
-`DEV_CONTEXT.md` for what was built and in what order.
+- [ ] Make the checks runnable: add an ESLint config and at least a smoke test, so `npm run lint` and `npm test` pass.
+- [ ] Remove or finish the device-config code. `handlers/get-config.ts`, `update-config.ts`, `list-devices.ts` and `services/dynamodb.service.ts` are not routed in `index.ts`, and there is no DynamoDB table in Terraform.
+- [ ] Delete the local backup copies of the old secret files in `~/.secrets/life-display/` once the deploy and rotation are confirmed.
