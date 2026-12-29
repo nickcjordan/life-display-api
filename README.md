@@ -8,10 +8,10 @@ One TypeScript Lambda sits behind API Gateway and serves three endpoints. Everyt
 
 | Endpoint | Description |
 |----------|-------------|
-| `GET /weather` | Current conditions, 12-hour hourly forecast, 8-day daily forecast |
+| `GET /weather` | Current conditions, 12-hour hourly forecast, 8-day daily forecast, and any official weather alerts that have not ended |
 | `GET /time` | Current time, date, greeting (e.g., "Good afternoon") |
 | `GET /news` | Eight headlines with a short description, taken in turn from the outlets in `lambda/src/config/news-sources.ts` |
-| `GET /home` | The home dashboard in one small response: date, current weather, the next twelve hours in two-hour steps, tomorrow, and the top three headlines. Carries a `contentHash` that changes only when something shown changes |
+| `GET /home` | The home dashboard in one small response: date, current weather, the first weather alert if there is one, the next twelve hours in two-hour steps, tomorrow, and the top three headlines. Carries a `contentHash` that changes only when something shown changes |
 
 All endpoints require the `x-api-key` header.
 

@@ -29,6 +29,7 @@ function weatherFixture(currentTemp = 58) {
     timezone: 'America/Chicago',
     current: { temperature: currentTemp, feelsLike: 55, condition: 'clear sky', icon: 'clear-day', windSpeed: 5 },
     hourly,
+    alerts: [] as Array<{ event: string; sender: string; start: string; end: string; until: string }>,
     daily: [
       { dayOfWeek: 'Tuesday', high: 58, low: 32, condition: 'clear sky', icon: 'clear-day', precipitationProbability: 5 },
       { dayOfWeek: 'Wednesday', high: 62, low: 38, condition: 'few clouds', icon: 'partly-cloudy-day', precipitationProbability: 0 },
@@ -111,6 +112,26 @@ describe('homeService', () => {
 
     const { weather } = await homeService.getHomeData(NOW);
     expect(weather?.hours[0].rainChance).toBe(80);
+  });
+
+  it('has no alert when none is in force', async () => {
+    const { weather } = await homeService.getHomeData(NOW);
+    expect(weather?.alert).toBeNull();
+  });
+
+  it('carries the first weather alert and changes the content hash for it', async () => {
+    const calm = await homeService.getHomeData(NOW);
+
+    const fixture = weatherFixture();
+    fixture.alerts = [
+      { event: 'Winter Storm Warning', sender: 'NWS Fort Worth TX', start: '2026-12-29T18:00:00.000Z', end: '2026-12-30T12:00:00.000Z', until: 'until Wed 6:00 AM' },
+      { event: 'Wind Advisory', sender: 'NWS Fort Worth TX', start: '2026-12-29T20:00:00.000Z', end: '2026-12-30T00:00:00.000Z', until: 'until 6:00 PM' },
+    ];
+    getWeather.mockResolvedValue(fixture);
+
+    const stormy = await homeService.getHomeData(NOW);
+    expect(stormy.weather?.alert).toEqual({ event: 'Winter Storm Warning', until: 'until Wed 6:00 AM' });
+    expect(stormy.contentHash).not.toBe(calm.contentHash);
   });
 
   it('keeps the top three headlines without their descriptions', async () => {

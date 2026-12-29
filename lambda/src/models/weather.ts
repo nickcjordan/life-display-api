@@ -9,7 +9,17 @@ export interface WeatherResponse {
   current: CurrentWeather;
   hourly: HourlyForecast[];
   daily: DailyForecast[];
+  /** Official weather alerts in force or still to come, soonest first. Usually empty. */
+  alerts: WeatherAlert[];
   timestamp: string;
+}
+
+export interface WeatherAlert {
+  event: string; // e.g., "Winter Storm Warning"
+  sender: string; // e.g., "NWS Fort Worth TX"
+  start: string; // ISO 8601 timestamp
+  end: string; // ISO 8601 timestamp
+  until: string; // When it ends, ready to draw: "until 6:00 PM" or "until Wed 6:00 AM"
 }
 
 export interface CurrentWeather {
@@ -166,5 +176,14 @@ export interface OpenWeatherMapResponse {
       description: string;
       icon: string;
     }>;
+  }>;
+  /** Present only while an alert is in force for the location. */
+  alerts?: Array<{
+    sender_name: string;
+    event: string;
+    start: number;
+    end: number;
+    description: string;
+    tags?: string[];
   }>;
 }

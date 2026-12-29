@@ -20,8 +20,8 @@ export class HomeService {
    */
   async getHomeData(now: Date = new Date()): Promise<HomeResponse> {
     const [weatherResult, newsResult] = await Promise.allSettled([
-      weatherService.getWeatherData(),
-      newsService.getNewsData(),
+      weatherService.getWeatherData(now),
+      newsService.getNewsData(now),
     ]);
 
     if (weatherResult.status === 'rejected' && newsResult.status === 'rejected') {
@@ -102,6 +102,7 @@ export class HomeService {
       low: today ? today.low : data.current.temperature,
       rainChance: today ? today.precipitationProbability : 0,
       windSpeed: data.current.windSpeed,
+      alert: data.alerts.length > 0 ? { event: data.alerts[0].event, until: data.alerts[0].until } : null,
       hours,
       tomorrow: tomorrow
         ? {

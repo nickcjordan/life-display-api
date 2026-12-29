@@ -38,9 +38,16 @@ export interface HomeWeather {
   /** Chance of rain or snow today, 0-100. */
   rainChance: number;
   windSpeed: number;
+  /** The first official weather alert in force or still to come, or null. */
+  alert: HomeAlert | null;
   /** The next twelve hours in two-hour steps. */
   hours: HomeHour[];
   tomorrow: HomeDay | null;
+}
+
+export interface HomeAlert {
+  event: string; // "Winter Storm Warning"
+  until: string; // "until 6:00 PM" or "until Wed 6:00 AM"
 }
 
 export interface HomeHour {

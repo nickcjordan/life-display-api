@@ -110,6 +110,53 @@ describe('weatherService', () => {
     expect(result.daily[0].moonPhase).toBe(0.5);
   });
 
+  it('has no alerts when OpenWeatherMap sends none', async () => {
+    const result = await weatherService.getWeatherData();
+    expect(result.alerts).toEqual([]);
+  });
+
+  it('lists alerts that have not ended, soonest first, with when they end', async () => {
+    // T0 is 2026-01-31T22:53:20Z, 4:53 PM Saturday in America/Chicago.
+    const now = new Date(T0 * 1000);
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        ...owmPayload,
+        alerts: [
+          { sender_name: 'NWS Fort Worth TX', event: 'Wind Advisory', start: T0 + 3600, end: T0 + 4 * 3600, description: 'Gusts to 45 mph.', tags: ['Wind'] },
+          { sender_name: 'NWS Fort Worth TX', event: 'Winter Storm Warning', start: T0 - 3600, end: T0 + 20 * 3600, description: 'Heavy snow.', tags: ['Snow/Ice'] },
+          { sender_name: 'NWS Fort Worth TX', event: 'Winter Storm Warning', start: T0 - 1800, end: T0 + 22 * 3600, description: 'Repeated for another county.' },
+          { sender_name: 'NWS Fort Worth TX', event: 'Freeze Warning', start: T0 - 86400, end: T0 - 60, description: 'Already over.' },
+        ],
+      })
+    );
+
+    const result = await weatherService.getWeatherData(now);
+
+    expect(result.alerts).toEqual([
+      {
+        event: 'Winter Storm Warning',
+        sender: 'NWS Fort Worth TX',
+        start: new Date((T0 - 3600) * 1000).toISOString(),
+        end: new Date((T0 + 20 * 3600) * 1000).toISOString(),
+        until: 'until Sun 12:53 PM',
+      },
+      {
+        event: 'Wind Advisory',
+        sender: 'NWS Fort Worth TX',
+        start: new Date((T0 + 3600) * 1000).toISOString(),
+        end: new Date((T0 + 4 * 3600) * 1000).toISOString(),
+        until: 'until 8:53 PM',
+      },
+    ]);
+  });
+
+  it('asks OpenWeatherMap for alerts', async () => {
+    await weatherService.getWeatherData();
+
+    const url = fetchMock.mock.calls[fetchMock.mock.calls.length - 1][0] as string;
+    expect(url).toContain('exclude=minutely&');
+  });
+
   it('sends the key it got from the secret store', async () => {
     await weatherService.getWeatherData();
 
