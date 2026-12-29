@@ -1,7 +1,8 @@
 import { WeatherResponse, OpenWeatherMapResponse, HourlyForecast, DailyForecast, CurrentWeather } from '../models/weather';
 import { logger } from '../utils/logger';
+import { getSecret } from './secrets.service';
 
-const OPENWEATHER_API_KEY = process.env.OPENWEATHER_API_KEY || '';
+const OPENWEATHER_API_KEY_PARAM = process.env.OPENWEATHER_API_KEY_PARAM || '';
 const LATITUDE = process.env.LATITUDE || '33.0198';
 const LONGITUDE = process.env.LONGITUDE || '-96.6989';
 const LOCATION_NAME = process.env.LOCATION_NAME || 'Plano, TX';
@@ -13,9 +14,7 @@ export class WeatherService {
    */
   async getWeatherData(): Promise<WeatherResponse> {
     try {
-      if (!OPENWEATHER_API_KEY) {
-        throw new Error('OPENWEATHER_API_KEY environment variable not set');
-      }
+      const apiKey = await getSecret(OPENWEATHER_API_KEY_PARAM);
 
       logger.info('Fetching weather data', {
         latitude: LATITUDE,
@@ -24,7 +23,7 @@ export class WeatherService {
       });
 
       // OpenWeatherMap One Call API 3.0
-      const url = `https://api.openweathermap.org/data/3.0/onecall?lat=${LATITUDE}&lon=${LONGITUDE}&exclude=minutely,alerts&units=imperial&appid=${OPENWEATHER_API_KEY}`;
+      const url = `https://api.openweathermap.org/data/3.0/onecall?lat=${LATITUDE}&lon=${LONGITUDE}&exclude=minutely,alerts&units=imperial&appid=${apiKey}`;
 
       const response = await fetch(url);
 

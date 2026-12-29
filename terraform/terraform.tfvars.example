@@ -1,23 +1,24 @@
-# Copy this file to terraform.tfvars and customize values
+# Optional. Every variable has a sensible default in variables.tf, so a
+# terraform.tfvars file is only needed to override one of them.
+#
+# There are no secrets here. API keys live in SSM Parameter Store and are read
+# by the Lambda at runtime; see "Secrets" in README.md.
 
-aws_region    = "us-east-1"
-environment   = "prod"
-project_name  = "life-display-api"
+# aws_region   = "us-east-1"
+# environment  = "prod"
+# project_name = "life-display-api"
 
-# Lambda Configuration
-lambda_memory_size = 256
-lambda_timeout     = 30
+# lambda_memory_size = 256
+# lambda_timeout     = 30
 
-# CORS Configuration
-enable_cors        = true
-cors_allow_origins = "*"
+# enable_cors        = true
+# cors_allow_origins = "*"
 
-# Weather API Configuration (REQUIRED)
-# Sign up at https://openweathermap.org/api to get your API key
-openweather_api_key = "de8901fe7584c8a3ab16753ef9243bcf"
+# Location shown on the weather and time views
+# latitude      = "33.0198"
+# longitude     = "-96.6989"
+# location_name = "Plano, TX"
+# timezone      = "America/Chicago"
 
-# Location Configuration (Plano, TX - Update if needed)
-latitude      = "33.0198"
-longitude     = "-96.6989"
-location_name = "Plano, TX"
-timezone      = "America/Chicago"
+# news_country = "us"
+# news_lang    = "en"

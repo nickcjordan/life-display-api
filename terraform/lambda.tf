@@ -20,6 +20,27 @@ resource "aws_iam_role_policy_attachment" "lambda_logs" {
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
 }
 
+# Let the Lambda read (and decrypt) only the two third-party API keys it uses.
+# No kms:Decrypt statement is needed: the parameters use the AWS-managed
+# aws/ssm key, whose key policy already allows decryption through SSM for
+# principals in this account that are allowed to read the parameter.
+resource "aws_iam_role_policy" "lambda_read_secrets" {
+  name = "${var.project_name}-read-secrets"
+  role = aws_iam_role.lambda_execution.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = "ssm:GetParameter"
+      Resource = [
+        "${local.ssm_arn_prefix}${local.ssm_openweather_api_key}",
+        "${local.ssm_arn_prefix}${local.ssm_gnews_api_key}",
+      ]
+    }]
+  })
+}
+
 # Archive Lambda deployment package
 data "archive_file" "lambda_zip" {
   type        = "zip"
@@ -33,18 +54,18 @@ resource "aws_lambda_function" "config_handler" {
   role             = aws_iam_role.lambda_execution.arn
   handler          = "index.handler"
   source_code_hash = data.archive_file.lambda_zip.output_base64sha256
-  runtime          = "nodejs18.x"
+  runtime          = "nodejs22.x"
   memory_size      = var.lambda_memory_size
   timeout          = var.lambda_timeout
 
   environment {
     variables = {
-      OPENWEATHER_API_KEY                 = var.openweather_api_key
+      OPENWEATHER_API_KEY_PARAM           = local.ssm_openweather_api_key
       LATITUDE                            = var.latitude
       LONGITUDE                           = var.longitude
       LOCATION_NAME                       = var.location_name
       TIMEZONE                            = var.timezone
-      GNEWS_API_KEY                       = var.gnews_api_key
+      GNEWS_API_KEY_PARAM                 = local.ssm_gnews_api_key
       NEWS_COUNTRY                        = var.news_country
       NEWS_LANG                           = var.news_lang
       AWS_NODEJS_CONNECTION_REUSE_ENABLED = "1" # Performance optimization

@@ -41,12 +41,6 @@ variable "cors_allow_origins" {
 }
 
 # Weather and Location Configuration
-variable "openweather_api_key" {
-  description = "OpenWeatherMap API key"
-  type        = string
-  sensitive   = true
-}
-
 variable "latitude" {
   description = "Latitude for weather location (Plano, TX)"
   type        = string
@@ -72,13 +66,6 @@ variable "timezone" {
 }
 
 # News Configuration
-variable "gnews_api_key" {
-  description = "GNews API key for news headlines"
-  type        = string
-  sensitive   = true
-  default     = ""
-}
-
 variable "news_country" {
   description = "Country code for news headlines (e.g., us, gb, ca)"
   type        = string
@@ -89,4 +76,14 @@ variable "news_lang" {
   description = "Language code for news headlines (e.g., en, es, fr)"
   type        = string
   default     = "en"
+}
+
+# Secrets
+# The secret values themselves are not Terraform variables. They live in SSM
+# Parameter Store under this prefix and are read by the Lambda at runtime.
+# See ssm.tf for the full list of parameters.
+variable "ssm_prefix" {
+  description = "SSM Parameter Store path prefix for this project's secrets"
+  type        = string
+  default     = "/life-display"
 }

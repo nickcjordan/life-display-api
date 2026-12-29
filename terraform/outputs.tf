@@ -28,6 +28,11 @@ output "time_endpoint" {
   value       = "${aws_api_gateway_stage.prod.invoke_url}/time"
 }
 
+output "news_endpoint" {
+  description = "News API endpoint"
+  value       = "${aws_api_gateway_stage.prod.invoke_url}/news"
+}
+
 output "cloudwatch_log_group" {
   description = "CloudWatch log group for Lambda"
   value       = aws_cloudwatch_log_group.lambda_logs.name
@@ -39,7 +44,7 @@ output "api_key_id" {
 }
 
 output "api_key_value" {
-  description = "API Key value for ESP32 device (SENSITIVE - store securely)"
+  description = "API Key value for ESP32 device. Also stored in SSM; prefer reading it from there"
   value       = aws_api_gateway_api_key.esp32_key.value
   sensitive   = true
 }

@@ -17,10 +17,10 @@ resource "aws_api_gateway_resource" "weather" {
 
 # GET /weather
 resource "aws_api_gateway_method" "get_weather" {
-  rest_api_id   = aws_api_gateway_rest_api.main.id
-  resource_id   = aws_api_gateway_resource.weather.id
-  http_method   = "GET"
-  authorization = "NONE"
+  rest_api_id      = aws_api_gateway_rest_api.main.id
+  resource_id      = aws_api_gateway_resource.weather.id
+  http_method      = "GET"
+  authorization    = "NONE"
   api_key_required = true
 }
 
@@ -42,10 +42,10 @@ resource "aws_api_gateway_resource" "time" {
 
 # GET /time
 resource "aws_api_gateway_method" "get_time" {
-  rest_api_id   = aws_api_gateway_rest_api.main.id
-  resource_id   = aws_api_gateway_resource.time.id
-  http_method   = "GET"
-  authorization = "NONE"
+  rest_api_id      = aws_api_gateway_rest_api.main.id
+  resource_id      = aws_api_gateway_resource.time.id
+  http_method      = "GET"
+  authorization    = "NONE"
   api_key_required = true
 }
 
@@ -67,10 +67,10 @@ resource "aws_api_gateway_resource" "news" {
 
 # GET /news
 resource "aws_api_gateway_method" "get_news" {
-  rest_api_id   = aws_api_gateway_rest_api.main.id
-  resource_id   = aws_api_gateway_resource.news.id
-  http_method   = "GET"
-  authorization = "NONE"
+  rest_api_id      = aws_api_gateway_rest_api.main.id
+  resource_id      = aws_api_gateway_resource.news.id
+  http_method      = "GET"
+  authorization    = "NONE"
   api_key_required = true
 }
 
@@ -311,7 +311,7 @@ resource "aws_api_gateway_method_settings" "all" {
   method_path = "*/*"
 
   settings {
-    metrics_enabled    = true
+    metrics_enabled = true
     # logging_level disabled because it requires CloudWatch Logs role ARN in account settings
     # logging_level      = var.environment == "prod" ? "INFO" : "ERROR"
     data_trace_enabled = var.environment != "prod"
@@ -337,8 +337,8 @@ resource "aws_api_gateway_usage_plan" "esp32_usage_plan" {
 
   # Rate limiting: 10 requests per second
   throttle_settings {
-    burst_limit = 20   # Allow short bursts
-    rate_limit  = 10   # 10 requests per second sustained
+    burst_limit = 20 # Allow short bursts
+    rate_limit  = 10 # 10 requests per second sustained
   }
 
   # Quota: 10,000 requests per day
