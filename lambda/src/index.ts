@@ -2,6 +2,7 @@ import { APIGatewayProxyEvent, APIGatewayProxyResult, Context } from 'aws-lambda
 import { weatherHandler } from './handlers/weather';
 import { timeHandler } from './handlers/time';
 import { newsHandler } from './handlers/news';
+import { homeHandler } from './handlers/home';
 import { corsPreflightResponse, errorResponse } from './utils/response';
 import { logger } from './utils/logger';
 
@@ -39,6 +40,11 @@ export async function handler(
     // GET /news
     if (event.httpMethod === 'GET' && event.resource === '/news') {
       return await newsHandler(event);
+    }
+
+    // GET /home
+    if (event.httpMethod === 'GET' && event.resource === '/home') {
+      return await homeHandler(event);
     }
 
     // Method/path not supported
