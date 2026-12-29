@@ -13,6 +13,7 @@ Covers both `life-display-api` (this repo) and `life-display` (the ESP32 firmwar
 - [x] Deployed. `/weather`, `/time` and `/news` all return 200 with the Lambda reading its keys from Parameter Store.
 - [x] CI added: checks on every pull request, deploy and smoke test on every push to `main`, through the `life-display-github-deploy` OIDC role.
 - [x] `npm run lint`, `npm run typecheck` and `npm test` all work.
+- [x] Unrouted device-config code, the DynamoDB dependencies, the old bash scripts and the first-pass documents removed.
 
 ## Still to do
 
@@ -29,5 +30,4 @@ Both repos are public, and real keys were committed to this one in commits `af90
 
 ### 2. Remaining cleanup in this repo
 
-- [ ] Remove or finish the device-config code. `handlers/get-config.ts`, `update-config.ts`, `list-devices.ts` and `services/dynamodb.service.ts` are not routed in `index.ts`, and there is no DynamoDB table in Terraform.
 - [ ] Delete the local backup copies of the old secret files in `~/.secrets/life-display/` once the deploy and rotation are confirmed.

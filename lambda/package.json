@@ -15,9 +15,7 @@
     "package": "npm run clean && npm run build && cd dist && zip -r ../function.zip ."
   },
   "dependencies": {
-    "@aws-sdk/client-dynamodb": "^3.490.0",
-    "@aws-sdk/client-ssm": "^3.490.0",
-    "@aws-sdk/lib-dynamodb": "^3.490.0"
+    "@aws-sdk/client-ssm": "^3.490.0"
   },
   "devDependencies": {
     "@types/aws-lambda": "^8.10.131",
@@ -34,7 +32,6 @@
     "aws",
     "lambda",
     "api-gateway",
-    "dynamodb",
     "esp32"
   ],
   "author": "",

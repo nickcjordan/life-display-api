@@ -122,4 +122,4 @@ Tests are in `lambda/tests/`. They mock `fetch` and Parameter Store, so they nee
 ## More
 
 - `DEV_CONTEXT.md`: history and non-obvious background
-- `PROJECT_SPECS.md`: the original API specification (partly superseded)
+- `PICKUP.md`: what is done and what is left

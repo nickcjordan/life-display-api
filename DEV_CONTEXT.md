@@ -52,9 +52,15 @@ from `lambda/` as of 2026-12-29, and run in CI on every pull request.
 
 - Postman collections hold placeholder values only. Check them before
   committing.
-- `REFACTOR_SUMMARY.md`, `QUICK_START.md` and `DEPLOYMENT.md` date from the
-  first pass (2026-01-08) and predate `/time` polish and `/news`. `README.md`
-  is the current reference.
+- Removed on 2026-12-29, and in git history if ever needed: the device-config
+  feature that was never routed (three handlers, the DynamoDB service, its
+  model, defaults and validation, and `scripts/seed-dynamodb.sh`); the bash
+  scripts `deploy.sh`, `build-lambda.sh` and `test-api.sh`, which the pipeline
+  and `scripts/deploy.ps1` replace; and the first-pass documents
+  `PROJECT_SPECS.md`, `REFACTOR_SUMMARY.md`, `QUICK_START.md` and
+  `DEPLOYMENT.md`. `README.md` is the current reference.
+- The Lambda's Terraform resource is still named `config_handler`, from that
+  feature. Renaming it is cosmetic and needs a `moved` block.
 
 ## Timeline
 
