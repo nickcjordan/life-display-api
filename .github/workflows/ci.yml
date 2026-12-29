@@ -138,7 +138,7 @@ jobs:
           while true; do
             failed=0
             forbidden=0
-            for endpoint in time weather news; do
+            for endpoint in time weather news home; do
               code=$(curl -s -o /dev/null -w '%{http_code}' --retry 2 --max-time 30 -H "x-api-key: $key" "$url/$endpoint")
               echo "GET /$endpoint -> $code"
               if [ "$code" != "200" ]; then failed=1; fi

@@ -1,0 +1,67 @@
+/**
+ * The home dashboard: one small response holding everything the display's
+ * default screen shows, so the device makes a single request.
+ */
+
+export interface HomeResponse {
+  viewType: 'home';
+  date: HomeDate;
+  /** null when the weather provider could not be reached. */
+  weather: HomeWeather | null;
+  /** Empty when the news provider could not be reached. */
+  headlines: HomeHeadline[];
+  /**
+   * Changes only when something the screen shows changes. The device
+   * compares it with the last one it drew to decide whether to redraw.
+   * It does not cover `time` or `timestamp`.
+   */
+  contentHash: string;
+  /** Local time the response was built, e.g. "3:07 PM". */
+  time: string;
+  /** The same moment as an ISO 8601 UTC timestamp. */
+  timestamp: string;
+}
+
+export interface HomeDate {
+  dayOfWeek: string; // "Tuesday"
+  monthDay: string; // "December 29"
+}
+
+export interface HomeWeather {
+  location: string;
+  temperature: number;
+  feelsLike: number;
+  condition: string;
+  icon: string;
+  high: number;
+  low: number;
+  /** Chance of rain or snow today, 0-100. */
+  rainChance: number;
+  windSpeed: number;
+  /** The next twelve hours in two-hour steps. */
+  hours: HomeHour[];
+  tomorrow: HomeDay | null;
+}
+
+export interface HomeHour {
+  time: string; // "5 PM"
+  temperature: number;
+  icon: string;
+  /** Highest chance of rain or snow in the two hours this step covers. */
+  rainChance: number;
+}
+
+export interface HomeDay {
+  dayOfWeek: string;
+  high: number;
+  low: number;
+  condition: string;
+  icon: string;
+  rainChance: number;
+}
+
+export interface HomeHeadline {
+  title: string;
+  source: string;
+  publishedAt: string;
+}

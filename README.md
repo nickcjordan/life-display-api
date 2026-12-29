@@ -11,6 +11,7 @@ One TypeScript Lambda sits behind API Gateway and serves three endpoints. Everyt
 | `GET /weather` | Current conditions, 12-hour hourly forecast, 8-day daily forecast |
 | `GET /time` | Current time, date, greeting (e.g., "Good afternoon") |
 | `GET /news` | Top 10 news headlines |
+| `GET /home` | The home dashboard in one small response: date, current weather, the next twelve hours in two-hour steps, tomorrow, and the top three headlines. Carries a `contentHash` that changes only when something shown changes |
 
 All endpoints require the `x-api-key` header.
 
@@ -71,7 +72,7 @@ Old state versions are kept for 90 days, so a bad apply can be recovered from th
 GitHub Actions (`.github/workflows/ci.yml`) does the checking and the deploying:
 
 - **Every pull request** runs typecheck, lint, tests, build, `terraform fmt -check` and `terraform validate`. Pull requests get no AWS access.
-- **Every push to `main`** runs the same checks, then `terraform plan` and `terraform apply`, then calls `/time`, `/weather` and `/news` on the live API and fails if any does not return 200.
+- **Every push to `main`** runs the same checks, then `terraform plan` and `terraform apply`, then calls `/time`, `/weather`, `/news` and `/home` on the live API and fails if any does not return 200.
 
 `main` requires the `Checks` job to pass, and the repo allows auto-merge, so a pull request with auto-merge turned on merges and deploys by itself once it is green.
 

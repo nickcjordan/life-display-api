@@ -83,6 +83,34 @@ resource "aws_api_gateway_integration" "get_news" {
   uri                     = aws_lambda_function.config_handler.invoke_arn
 }
 
+# /home resource
+#
+# No OPTIONS method: CORS preflight only matters to browsers, and this
+# endpoint is called by the device.
+resource "aws_api_gateway_resource" "home" {
+  rest_api_id = aws_api_gateway_rest_api.main.id
+  parent_id   = aws_api_gateway_rest_api.main.root_resource_id
+  path_part   = "home"
+}
+
+# GET /home
+resource "aws_api_gateway_method" "get_home" {
+  rest_api_id      = aws_api_gateway_rest_api.main.id
+  resource_id      = aws_api_gateway_resource.home.id
+  http_method      = "GET"
+  authorization    = "NONE"
+  api_key_required = true
+}
+
+resource "aws_api_gateway_integration" "get_home" {
+  rest_api_id             = aws_api_gateway_rest_api.main.id
+  resource_id             = aws_api_gateway_resource.home.id
+  http_method             = aws_api_gateway_method.get_home.http_method
+  integration_http_method = "POST"
+  type                    = "AWS_PROXY"
+  uri                     = aws_lambda_function.config_handler.invoke_arn
+}
+
 # OPTIONS for CORS on /weather (if enabled)
 resource "aws_api_gateway_method" "options_weather" {
   count         = var.enable_cors ? 1 : 0
@@ -252,6 +280,7 @@ resource "aws_api_gateway_deployment" "prod" {
     aws_api_gateway_integration.get_weather,
     aws_api_gateway_integration.get_time,
     aws_api_gateway_integration.get_news,
+    aws_api_gateway_integration.get_home,
   ]
 
   lifecycle {
@@ -269,6 +298,9 @@ resource "aws_api_gateway_deployment" "prod" {
       aws_api_gateway_resource.news.id,
       aws_api_gateway_method.get_news.id,
       aws_api_gateway_integration.get_news.id,
+      aws_api_gateway_resource.home.id,
+      aws_api_gateway_method.get_home.id,
+      aws_api_gateway_integration.get_home.id,
     ]))
   }
 }
