@@ -327,8 +327,9 @@ resource "aws_api_gateway_method_settings" "all" {
 # the number does.
 #
 #   1: original key, exposed in git history
+#   2: 2026-12-29, replacing the exposed key
 resource "terraform_data" "api_key_generation" {
-  input = 1
+  input = 2
 }
 
 # API Key for authentication
