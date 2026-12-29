@@ -34,19 +34,23 @@ No secret is stored in this repo, in a git-ignored file, or in a Terraform varia
 | `/life-display/api-key` | Terraform | Firmware `scripts/gen-secrets.ps1` |
 | `/life-display/api-base-url` (plain String) | Terraform | Firmware `scripts/gen-secrets.ps1` |
 
-To set or rotate one of the hand-set values, run this in PowerShell. It prompts for the value so the secret never appears in your command history:
+To set or rotate one of the hand-set values, run one of these. Each prompts for the value, so the secret never appears in your command history. `New value` is only the prompt's label; do not replace it.
+
+PowerShell:
 
 ```powershell
 aws ssm put-parameter --name /life-display/openweather-api-key --type SecureString --overwrite --value (Read-Host "New value")
 ```
 
-The Lambda caches each key for five minutes, so a rotated key is picked up without a redeploy.
+Git Bash:
 
-To rotate the API Gateway key the ESP32 uses, replace it with Terraform, then regenerate `secrets.h` in the firmware repo and reflash:
-
-```powershell
-terraform apply -replace="aws_api_gateway_api_key.esp32_key"
+```bash
+read -rsp "New value: " v && MSYS_NO_PATHCONV=1 aws ssm put-parameter --name /life-display/openweather-api-key --type SecureString --overwrite --value "$v"; unset v
 ```
+
+The Lambda caches each key for five minutes, so a rotated key is picked up without a redeploy. A newly generated OpenWeatherMap key is rejected with a 401 until OpenWeatherMap activates it, which can take from a few minutes to a couple of hours, so keep the old key until the new one works.
+
+To rotate the API Gateway key the ESP32 uses, raise the number in `terraform_data.api_key_generation` in `terraform/api-gateway.tf` and merge. The pipeline replaces the key and stores the new value. Then regenerate `secrets.h` in the firmware repo and reflash; the device's requests are refused until that is done.
 
 ## Terraform state
 
