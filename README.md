@@ -62,7 +62,22 @@ aws s3api put-bucket-versioning --bucket life-display-terraform-state --versioni
 
 Old state versions are kept for 90 days, so a bad apply can be recovered from the bucket's version history.
 
-## Deploying
+## Pipeline
+
+GitHub Actions (`.github/workflows/ci.yml`) does the checking and the deploying:
+
+- **Every pull request** runs typecheck, lint, tests, build, `terraform fmt -check` and `terraform validate`. Pull requests get no AWS access.
+- **Every push to `main`** runs the same checks, then `terraform plan` and `terraform apply`, then calls `/time`, `/weather` and `/news` on the live API and fails if any does not return 200.
+
+`main` requires the `Checks` job to pass, and the repo allows auto-merge, so a pull request with auto-merge turned on merges and deploys by itself once it is green.
+
+The deploy job gets short-lived AWS credentials through GitHub's OIDC login. It assumes the `life-display-github-deploy` role (`terraform/github-oidc.tf`), which only workflows on this repo's `main` branch can assume, and which is limited to this project's resources. It cannot read the hand-set secrets. The only GitHub secret is `AWS_DEPLOY_ROLE_ARN`, the role's ARN.
+
+Changes to `terraform/github-oidc.tf` itself must be applied from a machine with admin credentials: the role can read its own definition but not edit it.
+
+## Deploying by hand
+
+Normally the pipeline deploys. To deploy from your own machine instead:
 
 ### Prerequisites
 
@@ -97,9 +112,12 @@ From `lambda/`:
 ```powershell
 npm ci
 npm run build
+npm run typecheck
+npm run lint
+npm test
 ```
 
-`npm run lint` and `npm test` are not usable yet: there is no ESLint config and there are no tests.
+Tests are in `lambda/tests/`. They mock `fetch` and Parameter Store, so they need no network or AWS access.
 
 ## More
 

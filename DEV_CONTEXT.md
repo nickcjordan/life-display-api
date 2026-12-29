@@ -45,11 +45,8 @@ firmware's `scripts/gen-secrets.ps1` picks them up.
 The Lambda zip contains only `lambda/dist/`, not `node_modules`. The AWS SDK
 clients the code imports are provided by the Lambda Node.js runtime.
 
-Run from `lambda/`. State as of 2026-12-29:
-
-- `npm run build` (`tsc`) passes. There is no separate typecheck script.
-- `npm run lint` fails: ESLint is installed but there is no config file.
-- `npm test` fails: Jest is installed but there are no test files.
+`npm run build`, `npm run typecheck`, `npm run lint` and `npm test` all pass
+from `lambda/` as of 2026-12-29, and run in CI on every pull request.
 
 ## Housekeeping
 

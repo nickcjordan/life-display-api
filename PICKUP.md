@@ -10,15 +10,13 @@ Covers both `life-display-api` (this repo) and `life-display` (the ESP32 firmwar
 - [x] Real keys and the live URL removed from `postman_collection.json`, `postman_collection_openweathermap.json` and `terraform/terraform.tfvars.example`.
 - [x] Lock files (`lambda/package-lock.json`, `terraform/.terraform.lock.hcl`) committed; `.claude/settings.local.json` untracked.
 - [x] Lambda runtime moved from Node 18 to Node 22 in Terraform.
+- [x] Deployed. `/weather`, `/time` and `/news` all return 200 with the Lambda reading its keys from Parameter Store.
+- [x] CI added: checks on every pull request, deploy and smoke test on every push to `main`, through the `life-display-github-deploy` OIDC role.
+- [x] `npm run lint`, `npm run typecheck` and `npm test` all work.
 
 ## Still to do
 
-### 1. Deploy the changes above
-
-- [ ] Run `.\scripts\deploy.ps1`. The plan should show three resources added (an IAM policy and two SSM parameters) and the Lambda updated in place.
-- [ ] Check `/weather`, `/time` and `/news` still answer.
-
-### 2. Rotate the keys that were public
+### 1. Rotate the keys that were public
 
 Both repos are public, and real keys were committed to this one in commits `af907c6` and `c612e7b`. Removing them from the files does not remove them from git history, so the keys themselves must be replaced.
 
@@ -29,8 +27,7 @@ Both repos are public, and real keys were committed to this one in commits `af90
 - [ ] **GNews key.** It was never committed, so it does not need rotating.
 - [ ] Optional: rewrite history to remove the old values (for example with `git filter-repo`) and force-push. This is tidiness only once the keys are rotated.
 
-### 3. Remaining cleanup in this repo
+### 2. Remaining cleanup in this repo
 
-- [ ] Make the checks runnable: add an ESLint config and at least a smoke test, so `npm run lint` and `npm test` pass.
 - [ ] Remove or finish the device-config code. `handlers/get-config.ts`, `update-config.ts`, `list-devices.ts` and `services/dynamodb.service.ts` are not routed in `index.ts`, and there is no DynamoDB table in Terraform.
 - [ ] Delete the local backup copies of the old secret files in `~/.secrets/life-display/` once the deploy and rotation are confirmed.
