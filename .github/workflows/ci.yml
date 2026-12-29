@@ -131,10 +131,24 @@ jobs:
           url=$(terraform output -raw api_endpoint)
           key=$(aws ssm get-parameter --name /life-display/api-key --with-decryption --query Parameter.Value --output text)
           echo "::add-mask::$key"
-          failed=0
-          for endpoint in time weather news; do
-            code=$(curl -s -o /dev/null -w '%{http_code}' --retry 2 --max-time 30 -H "x-api-key: $key" "$url/$endpoint")
-            echo "GET /$endpoint -> $code"
-            [ "$code" = "200" ] || failed=1
+          # After the API key is replaced, API Gateway keeps refusing the new
+          # key (403) for a minute or two. Retry on 403 for up to three
+          # minutes; any other failure fails straight away.
+          deadline=$((SECONDS + 180))
+          while true; do
+            failed=0
+            forbidden=0
+            for endpoint in time weather news; do
+              code=$(curl -s -o /dev/null -w '%{http_code}' --retry 2 --max-time 30 -H "x-api-key: $key" "$url/$endpoint")
+              echo "GET /$endpoint -> $code"
+              if [ "$code" != "200" ]; then failed=1; fi
+              if [ "$code" = "403" ]; then forbidden=1; fi
+            done
+            if [ "$failed" -eq 0 ]; then exit 0; fi
+            if [ "$forbidden" -eq 1 ] && [ "$SECONDS" -lt "$deadline" ]; then
+              echo "Got 403; the API key may still be propagating. Retrying in 15 seconds."
+              sleep 15
+              continue
+            fi
+            exit 1
           done
-          exit $failed
