@@ -3,7 +3,7 @@ import { APIGatewayProxyResult } from 'aws-lambda';
 const CORS_HEADERS = {
   'Content-Type': 'application/json',
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET,PUT,OPTIONS',
+  'Access-Control-Allow-Methods': 'GET,OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type,X-Api-Key',
 };
 
@@ -31,20 +31,6 @@ export function errorResponse(
       ...details,
     }),
   };
-}
-
-export function notFoundResponse(
-  message: string,
-  deviceId?: string
-): APIGatewayProxyResult {
-  return errorResponse('Not Found', 404, { message, deviceId });
-}
-
-export function badRequestResponse(
-  message: string,
-  details?: Record<string, any>
-): APIGatewayProxyResult {
-  return errorResponse('Bad Request', 400, { message, ...details });
 }
 
 export function corsPreflightResponse(): APIGatewayProxyResult {
