@@ -318,11 +318,28 @@ resource "aws_api_gateway_method_settings" "all" {
   }
 }
 
+# To rotate the API key, raise this number and merge. The pipeline replaces
+# the key and writes the new value to Parameter Store. The device then needs
+# a new secrets.h (scripts/gen-secrets.ps1 in the firmware repo) and a
+# reflash; until then its requests are refused.
+#
+# Adding this resource does not rotate anything by itself: only a change to
+# the number does.
+#
+#   1: original key, exposed in git history
+resource "terraform_data" "api_key_generation" {
+  input = 1
+}
+
 # API Key for authentication
 resource "aws_api_gateway_api_key" "esp32_key" {
   name        = "${var.project_name}-esp32-key"
   description = "API key for ESP32 device authentication"
   enabled     = true
+
+  lifecycle {
+    replace_triggered_by = [terraform_data.api_key_generation]
+  }
 }
 
 # Usage Plan with rate limiting
