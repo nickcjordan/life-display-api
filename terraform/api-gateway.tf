@@ -3,6 +3,9 @@ resource "aws_api_gateway_rest_api" "main" {
   name        = "${var.project_name}-api"
   description = "API for ESP32 e-ink display"
 
+  # Lets GET /weather/scene send its picture as raw bytes.
+  binary_media_types = ["application/octet-stream"]
+
   endpoint_configuration {
     types = ["REGIONAL"]
   }
@@ -78,6 +81,33 @@ resource "aws_api_gateway_integration" "get_news" {
   rest_api_id             = aws_api_gateway_rest_api.main.id
   resource_id             = aws_api_gateway_resource.news.id
   http_method             = aws_api_gateway_method.get_news.http_method
+  integration_http_method = "POST"
+  type                    = "AWS_PROXY"
+  uri                     = aws_lambda_function.config_handler.invoke_arn
+}
+
+# /weather/scene resource
+#
+# No OPTIONS method, for the same reason as /home below.
+resource "aws_api_gateway_resource" "weather_scene" {
+  rest_api_id = aws_api_gateway_rest_api.main.id
+  parent_id   = aws_api_gateway_resource.weather.id
+  path_part   = "scene"
+}
+
+# GET /weather/scene
+resource "aws_api_gateway_method" "get_weather_scene" {
+  rest_api_id      = aws_api_gateway_rest_api.main.id
+  resource_id      = aws_api_gateway_resource.weather_scene.id
+  http_method      = "GET"
+  authorization    = "NONE"
+  api_key_required = true
+}
+
+resource "aws_api_gateway_integration" "get_weather_scene" {
+  rest_api_id             = aws_api_gateway_rest_api.main.id
+  resource_id             = aws_api_gateway_resource.weather_scene.id
+  http_method             = aws_api_gateway_method.get_weather_scene.http_method
   integration_http_method = "POST"
   type                    = "AWS_PROXY"
   uri                     = aws_lambda_function.config_handler.invoke_arn
@@ -281,6 +311,7 @@ resource "aws_api_gateway_deployment" "prod" {
     aws_api_gateway_integration.get_time,
     aws_api_gateway_integration.get_news,
     aws_api_gateway_integration.get_home,
+    aws_api_gateway_integration.get_weather_scene,
   ]
 
   lifecycle {
@@ -301,6 +332,10 @@ resource "aws_api_gateway_deployment" "prod" {
       aws_api_gateway_resource.home.id,
       aws_api_gateway_method.get_home.id,
       aws_api_gateway_integration.get_home.id,
+      aws_api_gateway_resource.weather_scene.id,
+      aws_api_gateway_method.get_weather_scene.id,
+      aws_api_gateway_integration.get_weather_scene.id,
+      aws_api_gateway_rest_api.main.binary_media_types,
     ]))
   }
 }
