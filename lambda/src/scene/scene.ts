@@ -424,6 +424,9 @@ function drawLightning(canvas: Canvas, random: () => number): void {
   });
 }
 
+/** The current conditions end above this row. What stands in the yard starts below it. */
+const TEXT_BOTTOM = 84;
+
 export interface TextAreas {
   /** Right-hand edge of the current conditions, which start at the left of the band. */
   conditionsRight: number;
@@ -452,7 +455,7 @@ export function clearForText(
   const discInSky = !isCovered(condition);
   quieten(canvas, foreground, whiteText, (x, y) => {
     const outX = Math.max(x - conditionsRight, 0) / 3.5;
-    const outY = Math.max(y - 84, 0);
+    const outY = Math.max(y - TEXT_BOTTOM, 0);
     return smooth(30, 3, Math.hypot(outX, outY));
   });
   quieten(canvas, foreground, whiteText, (x, y) => {
@@ -473,7 +476,7 @@ function quieten(canvas: Canvas, foreground: Foreground, toDark: boolean, amount
     // Rain streaks, snowflakes and stars would get in the way of the letters.
     // The cut-off varies from place to place so that they do not stop at a line.
     const cutOff = 0.35 + 0.35 * Math.abs(Math.sin((x >> 2) * 12.9898));
-    if (canvas.solid[i] !== TONE && canvas.solid[i] !== RED && fade > cutOff) {
+    if (y < TEXT_BOTTOM && canvas.solid[i] !== TONE && canvas.solid[i] !== RED && fade > cutOff) {
       canvas.setTone(i, toDark ? 1 : canvas.black[i], canvas.red[i]);
     }
     if (toDark) {
