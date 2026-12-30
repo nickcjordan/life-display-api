@@ -100,11 +100,13 @@ export function renderScene(weather: WeatherResponse, now: Date, foreground: For
     moonPhase: weather.daily[0]?.moonPhase ?? 0.5,
     intensity: precipitationIntensity(condition),
     wind: windAcross(windSpeed, windDirection),
+    windSpeed,
     season: seasonOf(month),
     windows: windowsAt(light, progress, hour),
     holidayLights: month === 12,
     seed: Math.floor(now.getTime() / HOUR_MS),
     foreground,
+    hasYard: foreground === home,
   };
   const canvas = drawScene(options);
   const whiteText = clearForText(canvas, options, {

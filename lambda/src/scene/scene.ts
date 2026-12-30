@@ -1,6 +1,7 @@
 import { BLACK, Canvas, RED, SCENE_HEIGHT, SCENE_WIDTH, TONE, WHITE, clamp, smooth } from './canvas';
 import { Foreground, Label, LandTones, Season, Windows, drawForeground } from './foreground';
 import { fractalNoise, seededRandom } from './noise';
+import { drawYard } from './yard';
 
 export type Condition = 'clear' | 'partly' | 'overcast' | 'rain' | 'storm' | 'snow' | 'fog';
 /** Sunrise and sunset each last from a little before to a little after the sun crosses the horizon. */
@@ -17,6 +18,8 @@ export interface SceneOptions {
   intensity: number;
   /** Wind across the picture in mph: positive blows to the right. */
   wind: number;
+  /** Wind speed in mph, whichever way it blows. */
+  windSpeed: number;
   season: Season;
   windows: Windows;
   /** Coloured lights along the eaves after dark. */
@@ -24,6 +27,8 @@ export interface SceneOptions {
   /** Chooses the shapes of the clouds and where rain, snow and stars fall. */
   seed: number;
   foreground: Foreground;
+  /** Whether that foreground has the open lawn that drawYard furnishes. */
+  hasYard: boolean;
 }
 
 interface Disc { x: number; y: number; radius: number }
@@ -31,12 +36,13 @@ interface Disc { x: number; y: number; radius: number }
 /**
  * Where the sun or moon stands. The picture looks south, so it rises on the
  * left and sets on the right. In between it crosses the open sky over the
- * roof, clear of the trees and of the text the firmware prints.
+ * roof, clear of the trees, the chimney and the text the firmware prints.
  */
 export function discFor({ light, progress }: Pick<SceneOptions, 'light' | 'progress'>): Disc {
   if (light === 'sunrise') return { x: 324, y: 128 - 28 * progress, radius: 25 };
   if (light === 'sunset') return { x: 769, y: 86 + 34 * progress, radius: 28 };
-  return { x: 482 + 164 * progress, y: 62 - 20 * Math.sin(Math.PI * progress), radius: 25 };
+  if (light === 'night') return { x: 538 + 98 * progress, y: 53 - 3 * Math.sin(Math.PI * progress), radius: 22 };
+  return { x: 484 + 158 * progress, y: 62 - 10 * Math.sin(Math.PI * progress), radius: 25 };
 }
 
 /** Shades of the Far, Mid and Near parts of the foreground. */
@@ -114,6 +120,8 @@ export function drawScene(options: SceneOptions): Canvas {
     windows,
     holidayLights: holidayLights && windows !== 'dark',
   });
+
+  if (options.hasYard) drawYard(canvas, random, options);
 
   if (condition === 'fog') drawFogBanks(canvas, seed, night);
   if (wet) drawRain(canvas, random, intensity, wind);

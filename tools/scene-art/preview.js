@@ -35,6 +35,8 @@ const cases = [
   ...Object.keys(times).map((time) => ['clear', time]),
   ...Object.keys(icons).flatMap((icon) => ['noon', 'sunset', 'evening'].map((time) => [icon, time])),
   ['clear', 'noon', { wind: 28, name: 'windy' }],
+  ['partly', 'noon', { wind: 13, name: 'breezy' }],
+  ['clear', 'noon', { wind: 0, name: 'calm' }],
   ['downpour', 'noon', { wind: 30, name: 'downpour-windy' }],
   ...[['spring', 3], ['summer', 6], ['autumn', 10]].flatMap(([name, month]) =>
     ['noon', 'evening'].map((time) => ['clear', time, { month, name: `${name}-${time}` }])),

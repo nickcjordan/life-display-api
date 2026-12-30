@@ -38,7 +38,7 @@ export function decodeForeground(packed: string): Foreground {
   return labels;
 }
 
-/** A brick house with its trees, and the neighbors to its left. */
+/** A brick house with its trees, and open lawn on either side. */
 export const home: Foreground = decodeForeground(HOME_LAYER);
 
 export type Season = 'winter' | 'spring' | 'summer' | 'autumn';
@@ -108,10 +108,15 @@ export function drawForeground(canvas: Canvas, layer: Foreground, options: LandO
 function drawHolidayLights(canvas: Canvas, layer: Foreground): void {
   layer.forEach((label, i) => {
     const x = i % SCENE_WIDTH;
-    if (label !== Label.Eaves || x % 7 !== 0) return;
-    const ink = (x / 7) % 2 ? RED : WHITE;
+    if (label !== Label.Eaves || x % 9 !== 0) return;
+    const ink = (x / 9) % 2 ? RED : WHITE;
     const y = Math.floor(i / SCENE_WIDTH);
-    for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2], [1, 2]]) canvas.dot(x + dx, y + dy, ink);
+    for (let dy = 0; dy < 5; dy++) {
+      for (let dx = 0; dx < 4; dx++) {
+        const corner = (dx === 0 || dx === 3) && (dy === 0 || dy === 4);
+        if (!corner) canvas.dot(x + dx, y + dy, ink);
+      }
+    }
   });
 }
 

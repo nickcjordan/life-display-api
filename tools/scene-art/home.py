@@ -1,4 +1,4 @@
-"""Draws the house, its trees and the neighbors for the weather scene.
+"""Draws the house, its trees and its lawn for the weather scene.
 
 usage: python home.py     writes lambda/src/scene/data/home.ts
 
@@ -48,11 +48,12 @@ def poly(lab, pts, ink): cv2.fillPoly(lab, [np.array(pts, np.int32)], int(ink))
 def hip(lab, x0, x1, eave, r0, r1, ridge, ink): poly(lab, [(x0, eave), (r0, ridge), (r1, ridge), (x1, eave)], ink)
 
 
-def neighbour(lab, x0, x1, eave, ridge):
-    q = (x1 - x0) // 4
-    hip(lab, x0 - 5, x1 + 5, eave, x0 + q, x1 - q, ridge, NEAR)
-    cv2.rectangle(lab, (x0, eave), (x1, G), NEAR, -1)
-    for n, x in enumerate(range(x0 + 14, x1 - 14, 30)): cv2.rectangle(lab, (x, eave + 7), (x + 7, eave + 14), LATE_WINDOW if n == 1 and x0 > 150 else WINDOW, -1)
+def shrub(lab, x, half, height, rng):
+    """A round bush on the lawn, flecked with leaves that change with the seasons."""
+    bush = leafy(x, G - height // 2 + 2, half, height // 2 + 2, rng, 4)
+    grain = rng.uniform(size=(H // 2 + 1, W // 2 + 1)).repeat(2, 0).repeat(2, 1)[:H, :W]
+    lab[bush] = BLACK
+    lab[bush & (grain < 0.3) & (yy < G - 2)] = LEAF_ON_BLACK
 
 
 def small_tree(lab, x, rng):
@@ -68,10 +69,10 @@ def small_tree(lab, x, rng):
 def home(seed=5):
     rng = np.random.default_rng(seed)
     lab = np.zeros((H, W), np.uint8)
-    canopy = 124 - 8 * np.abs(fbm(12, 34, 3)) - 3 * fbm(13, 160, 2)
-    lab[yy >= canopy[None, :]] = MID
-    neighbour(lab, 14, 128, 118, 101); neighbour(lab, 196, 306, 119, 103); neighbour(lab, 752, 850, 117, 100)
-    lab[leafy(162, 112, 27, 16, rng)] = NEAR; cv2.rectangle(lab, (160, 124), (163, G), NEAR, -1)
+    treeline = 121 - 7 * np.abs(fbm(12, 30, 3)) - 3 * fbm(13, 160, 2)                      # far off, then a rise of open grass
+    lab[yy >= treeline[None, :]] = FAR
+    rise = 131 - 4 * np.sin(np.linspace(0.3, 3.4, W)) - 1.5 * fbm(14, 220, 2)
+    lab[yy >= rise[None, :]] = MID
 
     # walls, then roofs: a tall hip in the middle and a lower wing either side
     cv2.rectangle(lab, (402, 114), (690, G), NEAR, -1)
@@ -94,8 +95,10 @@ def home(seed=5):
     for x in list(range(458, 534, 13)) + list(range(566, 650, 13)):                     # clipped shrubs
         cv2.ellipse(lab, (x, G), (8, int(rng.uniform(5, 8))), 0, 180, 360, BLACK, -1)
     small_tree(lab, 512, rng); small_tree(lab, 582, rng)
-    for x0, x1 in ((0, 24), (318, 372), (724, 760)):                                    # hedges
+    for x0, x1 in ((346, 372), (724, 752)):                                    # hedges
         for x in range(x0, x1, 8): cv2.ellipse(lab, (x, G), (8, int(rng.uniform(7, 10))), 0, 180, 360, BLACK, -1)
+
+    shrub(lab, 42, 26, 24, rng); shrub(lab, 72, 17, 15, rng); shrub(lab, 296, 15, 13, rng)
 
     # the big tree on the left
     poly(lab, [(390, G + 2), (394, 104), (400, 104), (405, G + 2)], BLACK)

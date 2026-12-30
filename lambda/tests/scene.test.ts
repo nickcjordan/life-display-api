@@ -46,6 +46,12 @@ function share(scene: Buffer, ink: number, left: number, top: number, right: num
   return count / ((right - left) * (bottom - top));
 }
 
+/** A box well inside the sun or moon. */
+function discBox(light: 'day' | 'night', now: Date): [number, number, number, number] {
+  const { x, y } = discFor({ light, progress: sceneLight(now, SUNRISE, SUNSET).progress });
+  return [Math.round(x) - 12, Math.round(y) - 12, Math.round(x) + 12, Math.round(y) + 12];
+}
+
 describe('choosing the scene', () => {
   it('tells broken cloud from a covered sky by how much cloud there is', () => {
     expect(sceneCondition('cloudy', 40)).toBe('partly');
@@ -111,18 +117,22 @@ describe('renderScene', () => {
   });
 
   it('draws a red sun by day and a pale moon at night', () => {
-    expect(share(renderScene(weather('clear-day', 0), NOON), 2, 550, 40, 570, 60)).toBe(1);
+    expect(share(renderScene(weather('clear-day', 0), NOON), 2, ...discBox('day', NOON))).toBe(1);
 
     const night = renderScene(weather('clear-night', 0, 0.5), MIDNIGHT);
-    expect(share(night, 2, 0, 0, SCENE_WIDTH, 110)).toBe(0);
-    expect(share(night, 0, 550, 40, 570, 60)).toBeGreaterThan(0.6);
+    expect(share(night, 2, 300, 0, SCENE_WIDTH, 110)).toBe(0);
+    expect(share(night, 0, ...discBox('night', MIDNIGHT))).toBeGreaterThan(0.6);
   });
 
   it('lights the side of the moon that is lit', () => {
     const firstQuarter = renderScene(weather('clear-night', 0, 0.25), MIDNIGHT);
-    expect(share(firstQuarter, 0, 565, 40, 580, 60)).toBeGreaterThan(share(firstQuarter, 0, 540, 40, 555, 60) + 0.3);
+    const [left, top, right, bottom] = discBox('night', MIDNIGHT);
+    const middle = (left + right) / 2;
+    expect(share(firstQuarter, 0, middle + 3, top, right, bottom))
+      .toBeGreaterThan(share(firstQuarter, 0, left, top, middle - 3, bottom) + 0.3);
     const lastQuarter = renderScene(weather('clear-night', 0, 0.75), MIDNIGHT);
-    expect(share(lastQuarter, 0, 540, 40, 555, 60)).toBeGreaterThan(share(lastQuarter, 0, 565, 40, 580, 60) + 0.3);
+    expect(share(lastQuarter, 0, left, top, middle - 3, bottom))
+      .toBeGreaterThan(share(lastQuarter, 0, middle + 3, top, right, bottom) + 0.3);
   });
 
   it.each([
@@ -139,7 +149,7 @@ describe('renderScene', () => {
 
   it('covers the ground with snow only when it snows', () => {
     expect(share(renderScene(weather('snow'), NOON), 0, 0, 144, SCENE_WIDTH, SCENE_HEIGHT)).toBe(1);
-    expect(share(renderScene(weather('rain'), NOON), 1, 0, 144, 500, SCENE_HEIGHT)).toBe(1);
+    expect(share(renderScene(weather('rain'), NOON), 1, 0, 144, 500, SCENE_HEIGHT)).toBeGreaterThan(0.7);
   });
 
   it('lights the windows after dark and leaves only a few on late at night', () => {
@@ -153,6 +163,27 @@ describe('renderScene', () => {
     expect(lit('2026-12-29T18:00:00Z')).toEqual([0, 0]);      // noon
     expect(lit('2026-12-30T01:00:00Z')).toEqual([1, 1]);      // 7 PM
     expect(lit('2026-12-30T07:00:00Z')).toEqual([0, 1]);      // 1 AM
+  });
+
+  it('flies the flag to the side the wind blows to, and lets it hang in a calm', () => {
+    const redBeside = (windSpeed: number, windDirection: number) => {
+      const scene = renderScene(weather('cloudy', 100, 0.5, { windSpeed, windDirection }), NOON);
+      return { left: share(scene, 2, 200, 92, 230, 112), right: share(scene, 2, 236, 92, 266, 112) };
+    };
+    const west = redBeside(25, 270);
+    const east = redBeside(25, 90);
+    expect(west.left).toBeGreaterThan(west.right + 0.15);
+    expect(east.right).toBeGreaterThan(east.left + 0.15);
+    expect(redBeside(0, 90).right).toBeLessThan(east.right / 2);
+  });
+
+  it('keeps the sun and moon clear of the line at the top right', () => {
+    for (const light of ['day', 'night'] as const) {
+      for (let progress = 0; progress <= 1; progress += 0.1) {
+        const { y, radius } = discFor({ light, progress });
+        expect(y - radius).toBeGreaterThan(25);
+      }
+    }
   });
 
   it('strings lights along the eaves on December evenings only', () => {
