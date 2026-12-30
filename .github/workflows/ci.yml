@@ -164,6 +164,12 @@ jobs:
               if [ "$code" != "200" ]; then failed=1; fi
               if [ "$code" = "403" ]; then forbidden=1; fi
             done
+            # The scene is a picture: a 12-byte header and two planes of
+            # 15,000 bytes. Any other size is one the device would reject.
+            read -r code size < <(curl -s -o /dev/null -w '%{http_code} %{size_download}\n' --retry 2 --max-time 30 -H "x-api-key: $key" -H "Accept: application/octet-stream" "$url/weather/scene")
+            echo "GET /weather/scene -> $code, $size bytes"
+            if [ "$code" != "200" ] || [ "$size" != "30012" ]; then failed=1; fi
+            if [ "$code" = "403" ]; then forbidden=1; fi
             if [ "$failed" -eq 0 ]; then exit 0; fi
             if [ "$forbidden" -eq 1 ] && [ "$SECONDS" -lt "$deadline" ]; then
               echo "Got 403; the API key may still be propagating. Retrying in 15 seconds."

@@ -9,11 +9,26 @@ One TypeScript Lambda sits behind API Gateway and serves three endpoints. Everyt
 | Endpoint | Description |
 |----------|-------------|
 | `GET /weather` | Current conditions, 12-hour hourly forecast, 8-day daily forecast, and any official weather alerts that have not ended |
+| `GET /weather/scene` | A picture of the current weather for the top of the weather screen, as raw ink data. See [Weather scene](#weather-scene). Send `Accept: application/octet-stream`; without it the bytes come back as base64 text |
 | `GET /time` | Current time, date, greeting (e.g., "Good afternoon") |
 | `GET /news` | Eight headlines with a short description, taken in turn from the outlets in `lambda/src/config/news-sources.ts` |
 | `GET /home` | The home dashboard in one small response: date, current weather, the first weather alert if there is one, the next twelve hours in two-hour steps, tomorrow, and the top three headlines. Carries a `contentHash` that changes only when something shown changes |
 
 All endpoints require the `x-api-key` header.
+
+## Weather scene
+
+`GET /weather/scene` draws an 800 x 150 picture for the display's three inks: the sky for the current weather and time of day, with the moon in its current phase at night, behind a neighborhood of houses and live oaks. The device prints its numbers on top.
+
+- `lambda/src/services/scene.service.ts` picks the scene from the weather and describes the byte format.
+- `lambda/src/scene/scene.ts` draws the sky, and `halftone.ts` turns shades into ink dots using tone measurements of the real panel.
+- `lambda/src/scene/foreground.ts` lays the houses over the sky. The foreground is a separate layer, one label per pixel, so another drawing can take its place without changing the sky. `tools/scene-art/neighborhood.py` makes the current one.
+
+To see every condition and time of day after a change:
+
+```bash
+cd lambda && npm run build && node ../tools/scene-art/preview.js ../build/scenes
+```
 
 ## Third-party services
 
@@ -81,7 +96,7 @@ Old state versions are kept for 90 days, so a bad apply can be recovered from th
 GitHub Actions (`.github/workflows/ci.yml`) does the checking and the deploying:
 
 - **Every pull request** runs typecheck, lint, tests, build, `terraform fmt -check` and `terraform validate`. Pull requests get no AWS access.
-- **Every push to `main`** runs the same checks, then `terraform plan` and `terraform apply`, then calls `/time`, `/weather`, `/news` and `/home` on the live API and fails if any does not return 200.
+- **Every push to `main`** runs the same checks, then `terraform plan` and `terraform apply`, then calls every endpoint on the live API and fails if any does not return 200 or the scene is the wrong size.
 
 `main` requires the `Checks` job to pass, and the repo allows auto-merge, so a pull request with auto-merge turned on merges and deploys by itself once it is green.
 

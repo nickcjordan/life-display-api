@@ -18,6 +18,20 @@ export function successResponse<T>(
   };
 }
 
+/**
+ * A response of raw bytes. API Gateway sends them as they are only to a
+ * request whose Accept header is application/octet-stream; any other gets
+ * them as base64 text.
+ */
+export function binaryResponse(data: Buffer): APIGatewayProxyResult {
+  return {
+    statusCode: 200,
+    headers: { ...CORS_HEADERS, 'Content-Type': 'application/octet-stream' },
+    body: data.toString('base64'),
+    isBase64Encoded: true,
+  };
+}
+
 export function errorResponse(
   error: string,
   statusCode: number = 500,

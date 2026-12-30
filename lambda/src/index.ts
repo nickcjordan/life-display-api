@@ -3,6 +3,7 @@ import { weatherHandler } from './handlers/weather';
 import { timeHandler } from './handlers/time';
 import { newsHandler } from './handlers/news';
 import { homeHandler } from './handlers/home';
+import { sceneHandler } from './handlers/scene';
 import { corsPreflightResponse, errorResponse } from './utils/response';
 import { logger } from './utils/logger';
 
@@ -30,6 +31,11 @@ export async function handler(
     // GET /weather
     if (event.httpMethod === 'GET' && event.resource === '/weather') {
       return await weatherHandler(event);
+    }
+
+    // GET /weather/scene
+    if (event.httpMethod === 'GET' && event.resource === '/weather/scene') {
+      return await sceneHandler(event);
     }
 
     // GET /time
