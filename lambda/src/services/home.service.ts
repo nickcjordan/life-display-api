@@ -3,6 +3,7 @@ import { HomeResponse, HomeWeather, HomeHour, HomeHeadline } from '../models/hom
 import { WeatherResponse } from '../models/weather';
 import { weatherService } from './weather.service';
 import { newsService } from './news.service';
+import { sceneStage } from './scene.service';
 import { logger } from '../utils/logger';
 
 const TIMEZONE = process.env.TIMEZONE || 'America/Chicago';
@@ -29,8 +30,10 @@ export class HomeService {
     }
 
     let weather: HomeWeather | null = null;
+    let scene: string | null = null;
     if (weatherResult.status === 'fulfilled') {
       weather = this.summariseWeather(weatherResult.value);
+      scene = sceneStage(weatherResult.value, now);
     } else {
       logger.warn('Home: weather unavailable', { reason: String(weatherResult.reason) });
     }
@@ -52,7 +55,7 @@ export class HomeService {
     };
 
     const contentHash = createHash('sha1')
-      .update(JSON.stringify({ date, weather, headlines }))
+      .update(JSON.stringify({ date, weather, scene, headlines }))
       .digest('hex')
       .slice(0, 12);
 

@@ -73,6 +73,15 @@ function windowsAt(light: Light, progress: number, hour: number): Windows {
   return hour >= LIGHTS_OUT_HOUR || hour < LIGHTS_ON_HOUR ? 'late' : 'lit';
 }
 
+/**
+ * The stage of the day the scene shows: its light and its windows. The home
+ * screen redraws when this changes, so sunset and dusk are not missed.
+ */
+export function sceneStage(weather: WeatherResponse, now: Date): string {
+  const { light, progress } = sceneLight(now, weather.current.sunrise, weather.current.sunset);
+  return `${light}/${windowsAt(light, progress, localMonthAndHour(now).hour)}`;
+}
+
 function localMonthAndHour(now: Date): { month: number; hour: number } {
   const parts = new Intl.DateTimeFormat('en-US', { timeZone: TIMEZONE, month: 'numeric', hour: 'numeric', hourCycle: 'h23' })
     .formatToParts(now);

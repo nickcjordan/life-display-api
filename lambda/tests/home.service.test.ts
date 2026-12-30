@@ -27,7 +27,7 @@ function weatherFixture(currentTemp = 58) {
     viewType: 'weather',
     location: 'Plano, TX',
     timezone: 'America/Chicago',
-    current: { temperature: currentTemp, feelsLike: 55, condition: 'clear sky', icon: 'clear-day', windSpeed: 5 },
+    current: { temperature: currentTemp, feelsLike: 55, condition: 'clear sky', icon: 'clear-day', windSpeed: 5, sunrise: '2026-12-29T13:29:00.000Z', sunset: '2026-12-29T23:28:27.000Z' },
     hourly,
     alerts: [] as Array<{ event: string; sender: string; start: string; end: string; until: string }>,
     daily: [
@@ -182,6 +182,16 @@ describe('homeService', () => {
     const second = await homeService.getHomeData(NOW);
 
     expect(second.contentHash).not.toBe(first.contentHash);
+  });
+
+  it('changes the content hash when the scene goes from day to sunset', async () => {
+    const { sunset } = weatherFixture(57).current;
+    const at = (minutes: number) => new Date(Date.parse(sunset) + minutes * 60 * 1000);
+    const day = await homeService.getHomeData(at(-40));
+    const low = await homeService.getHomeData(at(-30));
+    const dusk = await homeService.getHomeData(at(10));
+
+    expect(new Set([day, low, dusk].map((home) => home.contentHash)).size).toBe(3);
   });
 
   it('changes the content hash when the date changes', async () => {
