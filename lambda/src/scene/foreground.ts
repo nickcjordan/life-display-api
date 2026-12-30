@@ -1,6 +1,6 @@
 import { inflateSync } from 'zlib';
 import { BLACK, Canvas, RED, SCENE_HEIGHT, SCENE_WIDTH, WHITE } from './canvas';
-import { HOME_LAYER } from './data/home';
+import { HOME_BARE_LAYER, HOME_LAYER } from './data/home';
 
 /**
  * What stands in front of the sky: one label per pixel, row by row. The sky is
@@ -27,6 +27,8 @@ export const Label = {
   LeafOnWall: 9,
   /** The gutter line, which carries lights over the holidays. */
   Eaves: 10,
+  /** The crown of a big tree: solid, with turning leaves in autumn. */
+  Crown: 11,
 } as const;
 
 /** Decodes a layer written as deflated, base64 encoded labels. */
@@ -40,6 +42,8 @@ export function decodeForeground(packed: string): Foreground {
 
 /** A brick house with its trees, and open lawn on either side. */
 export const home: Foreground = decodeForeground(HOME_LAYER);
+/** The same with its trees bare, for winter. */
+export const homeInWinter: Foreground = decodeForeground(HOME_BARE_LAYER);
 
 export type Season = 'winter' | 'spring' | 'summer' | 'autumn';
 /** Which windows are lit: none, all, or only the few left on late at night. */
@@ -73,6 +77,9 @@ const LEAVES: Record<Season, { cover: number; inks: readonly number[] }> = {
   autumn: { cover: 0.85, inks: [RED, RED, WHITE, RED] },
 };
 
+/** Share of a big tree's leaves that have turned in autumn. */
+const TURNED = 0.4;
+
 /** Draws the foreground over the sky. */
 export function drawForeground(canvas: Canvas, layer: Foreground, options: LandOptions): void {
   const { tones, snow, fade, edgeLight } = options;
@@ -87,10 +94,10 @@ export function drawForeground(canvas: Canvas, layer: Foreground, options: LandO
       if (label === Label.White) {
         canvas.solid[i] = WHITE;
       } else if (label === Label.Black) {
-        if (y >= groundY || (snow && layer[i] === Label.Black && depthUnderOpenAir(layer, x, y, SNOW_DEPTH) > 0)) canvas.solid[i] = WHITE;
+        if (y >= groundY || (snow && isMass(layer[i]) && holdsSnow(layer, x, y))) canvas.solid[i] = WHITE;
         else if (fade !== undefined) canvas.setTone(i, fade, 0);
         else {
-          const depth = edgeLight && layer[i] === Label.Black ? depthUnderOpenAir(layer, x, y, EDGE_DEPTH) : 0;
+          const depth = edgeLight && isMass(layer[i]) ? depthUnderOpenAir(layer, x, y, EDGE_DEPTH) : 0;
           if (depth > 0) canvas.setTone(i, 1 - edgeLight! * (1 - (depth - 1) / EDGE_DEPTH), 0);
           else canvas.solid[i] = BLACK;
         }
@@ -102,6 +109,22 @@ export function drawForeground(canvas: Canvas, layer: Foreground, options: LandO
     }
   }
   if (options.holidayLights) drawHolidayLights(canvas, layer);
+}
+
+/** Solid shapes that snow settles on and moonlight catches. */
+function isMass(label: number): boolean {
+  return label === Label.Black || label === Label.Crown;
+}
+
+/** Snow lies a few pixels deep, but on a thin branch only along the top. */
+function holdsSnow(layer: Foreground, x: number, y: number): boolean {
+  const depth = depthUnderOpenAir(layer, x, y, SNOW_DEPTH);
+  if (depth <= 1) return depth === 1;
+  const own = layer[y * SCENE_WIDTH + x];
+  for (let down = 1; down <= depth; down++) {
+    if (layer[(y + down) * SCENE_WIDTH + x] !== own) return false;
+  }
+  return true;
 }
 
 /** Bulbs strung along the eaves, white and red in turn. */
@@ -135,6 +158,12 @@ function plainLabel(canvas: Canvas, label: number, x: number, y: number, options
       return windows === 'dark' ? Label.Black : Label.White;
     case Label.Eaves:
       return holidayLights ? Label.Black : Label.White;
+    case Label.Crown: {
+      const turned = season === 'autumn' ? scatter(x >> 1, (y >> 1) + 500) : 1;
+      if (turned >= TURNED) return Label.Black;
+      canvas.solid[y * SCENE_WIDTH + x] = turned < TURNED * 0.85 ? RED : WHITE;
+      return undefined;
+    }
     case Label.LeafOnBlack:
     case Label.LeafOnWall: {
       const { cover, inks } = LEAVES[season];

@@ -18,7 +18,7 @@ All endpoints require the `x-api-key` header.
 
 ## Weather scene
 
-`GET /weather/scene` draws an 800 x 150 picture for the display's three inks: the sky for the current weather and time of day behind a brick house and its trees. The picture looks south, so the sun rises on the left and sets on the right. Rain and snow follow their strength and the wind, the moon shows its phase, windows light up after dark, and the small trees by the door change with the seasons. In the yard, a flag and the grass show the wind, puddles come with rain and a snowman with snow. Around the house, an umbrella by the door means rain in the next twelve hours, sheets over the bushes mean a freeze tonight, and the chimney smokes when it is cold. The moon shows only when it is really up. The device prints its numbers on top.
+`GET /weather/scene` draws an 800 x 150 picture for the display's three inks: the sky for the current weather and time of day behind a brick house and its trees. The picture looks south, so the sun rises on the left and sets on the right. Rain and snow follow their strength and the wind, the moon shows its phase, windows light up after dark, and the small trees by the door change with the seasons. In the yard, a flag and the grass show the wind, puddles come with rain and a snowman with snow. Around the house, the chimney smokes when it is cold. The trees are bare in winter and turn in autumn. The moon shows only when it is really up. The device prints its numbers on top.
 
 - `lambda/src/services/scene.service.ts` picks the scene from the weather and describes the byte format.
 - `lambda/src/scene/scene.ts` draws the sky, and `halftone.ts` turns shades into ink dots using tone measurements of the real panel.

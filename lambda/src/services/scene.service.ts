@@ -1,8 +1,8 @@
 import { WeatherResponse } from '../models/weather';
 import { Canvas, SCENE_HEIGHT, SCENE_WIDTH } from '../scene/canvas';
-import { Foreground, Season, Windows, home } from '../scene/foreground';
+import { Foreground, Season, Windows, home, homeInWinter } from '../scene/foreground';
 import { toInkPlanes } from '../scene/halftone';
-import { freezeAhead, localHour, moonProgress, nextPrecipitation } from './outlook';
+import { localHour, moonProgress } from './outlook';
 import { Condition, Light, SceneOptions, clearForText, drawScene } from '../scene/scene';
 
 /** The sun counts as low from this long before to this long after it rises or sets. */
@@ -81,13 +81,14 @@ function localMonth(now: Date): number {
 }
 
 /** Everything the scene shows for this weather at this moment. */
-export function sceneOptions(weather: WeatherResponse, now: Date, foreground: Foreground = home): SceneOptions {
+export function sceneOptions(weather: WeatherResponse, now: Date, given?: Foreground): SceneOptions {
   const { icon, cloudCoverage, condition: description, temperature, sunrise, sunset, windSpeed, windDirection } = weather.current;
   const { light, progress } = sceneLight(now, sunrise, sunset);
   const month = localMonth(now);
+  const season = seasonOf(month);
+  const foreground = given ?? (season === 'winter' ? homeInWinter : home);
   const condition = sceneCondition(icon, cloudCoverage);
   const moon = moonProgress(weather, now);
-  const precipitation = nextPrecipitation(weather);
   return {
     condition,
     light,
@@ -97,25 +98,23 @@ export function sceneOptions(weather: WeatherResponse, now: Date, foreground: Fo
     intensity: precipitationIntensity(description),
     wind: windAcross(windSpeed, windDirection),
     windSpeed,
-    season: seasonOf(month),
+    season,
     windows: windowsAt(light, progress, localHour(now)),
     holidayLights: month === 12,
     seed: Math.floor(now.getTime() / HOUR_MS),
     foreground,
-    hasYard: foreground === home,
+    hasYard: !given,
     smoke: temperature <= COLD,
-    frostCovers: freezeAhead(weather) && condition !== 'snow',
-    umbrella: precipitation !== null && !precipitation.now && precipitation.kind !== 'Snow',
   };
 }
 
 /**
  * The parts of the scene that change in steps. The home screen redraws when
- * this changes, so sunset, moonrise or the umbrella coming out are not missed.
+ * this changes, so sunset or moonrise is not missed.
  */
 export function sceneStage(weather: WeatherResponse, now: Date): string {
-  const { light, windows, moonUp, smoke, frostCovers, umbrella } = sceneOptions(weather, now);
-  return JSON.stringify([light, windows, light === 'night' && moonUp, smoke, frostCovers, umbrella]);
+  const { light, windows, moonUp, smoke } = sceneOptions(weather, now);
+  return JSON.stringify([light, windows, light === 'night' && moonUp, smoke]);
 }
 
 /**
@@ -127,7 +126,7 @@ export function sceneStage(weather: WeatherResponse, now: Date): string {
  * The black plane follows, then the red one, each one bit per pixel with the
  * leftmost pixel in the highest bit.
  */
-export function renderScene(weather: WeatherResponse, now: Date, foreground: Foreground = home): Buffer {
+export function renderScene(weather: WeatherResponse, now: Date, foreground?: Foreground): Buffer {
   const options = sceneOptions(weather, now, foreground);
   const canvas = drawScene(options);
   const whiteText = clearForText(canvas, options, {

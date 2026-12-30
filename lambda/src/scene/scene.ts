@@ -1,7 +1,7 @@
 import { BLACK, Canvas, RED, SCENE_HEIGHT, SCENE_WIDTH, TONE, WHITE, clamp, smooth } from './canvas';
 import { Foreground, Label, LandTones, Season, Windows, drawForeground } from './foreground';
 import { fractalNoise, seededRandom } from './noise';
-import { drawChimneySmoke, drawFrostCovers, drawUmbrella } from './porch';
+import { drawChimneySmoke } from './smoke';
 import { drawYard } from './yard';
 
 export type Condition = 'clear' | 'partly' | 'overcast' | 'rain' | 'storm' | 'snow' | 'fog';
@@ -34,10 +34,6 @@ export interface SceneOptions {
   hasYard: boolean;
   /** Smoke from the chimney: it is cold out. */
   smoke: boolean;
-  /** Covers over the bushes: a freeze is coming. */
-  frostCovers: boolean;
-  /** An umbrella by the door: rain is coming. */
-  umbrella: boolean;
 }
 
 interface Disc { x: number; y: number; radius: number }
@@ -133,8 +129,6 @@ export function drawScene(options: SceneOptions): Canvas {
   if (options.hasYard) {
     if (options.smoke) drawChimneySmoke(canvas, foreground, wind, night || condition === 'storm');
     drawYard(canvas, random, options);
-    if (options.frostCovers) drawFrostCovers(canvas);
-    if (options.umbrella) drawUmbrella(canvas);
   }
 
   if (condition === 'fog') drawFogBanks(canvas, seed, night);
