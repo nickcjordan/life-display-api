@@ -85,6 +85,8 @@ GitHub Actions (`.github/workflows/ci.yml`) does the checking and the deploying:
 
 `main` requires the `Checks` job to pass, and the repo allows auto-merge, so a pull request with auto-merge turned on merges and deploys by itself once it is green.
 
+The Lambda is built once, in the checks job, which has no AWS access. The deploy job downloads that build, so it deploys exactly what was tested and runs no npm package of its own. The actions the workflow uses are pinned to full commit SHAs.
+
 The deploy job gets short-lived AWS credentials through GitHub's OIDC login. It assumes the `life-display-github-deploy` role (`terraform/github-oidc.tf`), which only workflows on this repo's `main` branch can assume, and which is limited to this project's resources: its Lambda, its REST API and usage plan, its log groups, the two parameters Terraform writes, and the Terraform state. It cannot read the hand-set secrets, and it cannot change any IAM role. The only GitHub secret is `AWS_DEPLOY_ROLE_ARN`, the role's ARN.
 
 ### Changes the pipeline cannot apply
