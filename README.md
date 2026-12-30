@@ -18,11 +18,11 @@ All endpoints require the `x-api-key` header.
 
 ## Weather scene
 
-`GET /weather/scene` draws an 800 x 150 picture for the display's three inks: the sky for the current weather and time of day, with the moon in its current phase at night, behind a neighborhood of houses and live oaks. The device prints its numbers on top.
+`GET /weather/scene` draws an 800 x 150 picture for the display's three inks: the sky for the current weather and time of day behind a brick house and its trees. The picture looks south, so the sun rises on the left and sets on the right. Rain and snow follow their strength and the wind, the moon shows its phase, windows light up after dark, and the small trees by the door change with the seasons. In the yard, a flag and the grass show the wind, puddles come with rain and a snowman with snow. The device prints its numbers on top.
 
 - `lambda/src/services/scene.service.ts` picks the scene from the weather and describes the byte format.
 - `lambda/src/scene/scene.ts` draws the sky, and `halftone.ts` turns shades into ink dots using tone measurements of the real panel.
-- `lambda/src/scene/foreground.ts` lays the houses over the sky. The foreground is a separate layer, one label per pixel, so another drawing can take its place without changing the sky. `tools/scene-art/neighborhood.py` makes the current one.
+- `lambda/src/scene/foreground.ts` lays the house over the sky. The foreground is a separate layer, one label per pixel, so another drawing can take its place without changing the sky. `tools/scene-art/home.py` makes the current one.
 
 To see every condition and time of day after a change:
 
