@@ -96,6 +96,18 @@ describe('weatherService', () => {
     expect(result.current.icon).toBe('cloudy');
   });
 
+  it('finds the low of the coming night, or of what is left of this one', async () => {
+    // T0 is 4:53 PM. The first night is coldest at 6:53 AM, the second at 10:53 PM.
+    const hourly = owmPayload.hourly.map((h, i) => ({ ...h, temp: i === 14 ? 27.6 : i === 30 ? 10 : h.temp }));
+    fetchMock.mockImplementation(async () => jsonResponse({ ...owmPayload, hourly }));
+    const lowAt = async (hoursOn: number) =>
+      (await weatherService.getWeatherData(new Date((T0 + hoursOn * 3600) * 1000))).overnightLow;
+
+    expect(await lowAt(0)).toBe(28);
+    expect(await lowAt(12)).toBe(28);
+    expect(await lowAt(18)).toBe(10);
+  });
+
   it('returns 12 hours and every day, with precipitation as a percentage', async () => {
     const result = await weatherService.getWeatherData();
 

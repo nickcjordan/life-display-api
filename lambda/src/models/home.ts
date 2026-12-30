@@ -38,6 +38,8 @@ export interface HomeWeather {
   /** Chance of rain or snow today, 0-100. */
   rainChance: number;
   windSpeed: number;
+  /** One or two short phrases on what matters today, most useful first: "Rain from 4 PM". */
+  highlights: string[];
   /** The first official weather alert in force or still to come, or null. */
   alert: HomeAlert | null;
   /** The next twelve hours in two-hour steps. */

@@ -1,6 +1,7 @@
 import { WeatherAlert, WeatherResponse, OpenWeatherMapResponse, HourlyForecast, DailyForecast, CurrentWeather } from '../models/weather';
 import { logger } from '../utils/logger';
 import { toDisplayText } from '../utils/display-text';
+import { localHour } from './outlook';
 import { getSecret } from './secrets.service';
 
 const OPENWEATHER_API_KEY_PARAM = process.env.OPENWEATHER_API_KEY_PARAM || '';
@@ -130,9 +131,26 @@ export class WeatherService {
       current,
       hourly,
       daily,
+      overnightLow: this.overnightLow(data.hourly, now),
       alerts: this.formatAlerts(data.alerts ?? [], now),
       timestamp: now.toISOString(),
     };
+  }
+
+  /** The lowest temperature between 6 PM and 9 AM: tonight or, before 9 AM, what is left of the night. */
+  private overnightLow(hourly: OpenWeatherMapResponse['hourly'], now: Date): number | null {
+    let low: number | null = null;
+    for (const { dt, temp } of hourly) {
+      const at = new Date(dt * 1000);
+      const hour = localHour(at);
+      if (hour >= 9 && hour < 18) {
+        if (low !== null) break;                       // the night has ended
+        continue;
+      }
+      if (at.getTime() < now.getTime() - 60 * 60 * 1000) continue;
+      low = low === null ? temp : Math.min(low, temp);
+    }
+    return low === null ? null : Math.round(low);
   }
 
   /**

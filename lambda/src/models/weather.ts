@@ -9,6 +9,8 @@ export interface WeatherResponse {
   current: CurrentWeather;
   hourly: HourlyForecast[];
   daily: DailyForecast[];
+  /** Lowest temperature of the coming night, or of what is left of this one until 9 AM. */
+  overnightLow: number | null;
   /** Official weather alerts in force or still to come, soonest first. Usually empty. */
   alerts: WeatherAlert[];
   timestamp: string;
