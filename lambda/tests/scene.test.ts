@@ -8,9 +8,12 @@ import { deflateSync } from 'zlib';
 import { handler } from '../src/index';
 import { WeatherResponse } from '../src/models/weather';
 import { Canvas, SCENE_HEIGHT, SCENE_WIDTH } from '../src/scene/canvas';
-import { Label, decodeForeground, neighborhood } from '../src/scene/foreground';
+import { Label, decodeForeground, home } from '../src/scene/foreground';
 import { toInkPlanes } from '../src/scene/halftone';
-import { SCENE_HEADER_BYTES, renderScene, sceneCondition, sceneLight } from '../src/services/scene.service';
+import { discFor } from '../src/scene/scene';
+import {
+  SCENE_HEADER_BYTES, precipitationIntensity, renderScene, sceneCondition, sceneLight, seasonOf, windAcross,
+} from '../src/services/scene.service';
 import { weatherService } from '../src/services/weather.service';
 
 const SUNRISE = '2026-12-29T13:29:00.000Z';
@@ -19,9 +22,11 @@ const NOON = new Date('2026-12-29T18:00:00Z');
 const MIDNIGHT = new Date('2026-12-30T06:00:00Z');
 const PLANE_BYTES = (SCENE_WIDTH / 8) * SCENE_HEIGHT;
 
-function weather(icon: string, cloudCoverage = 100, moonPhase = 0.5): WeatherResponse {
+function weather(icon: string, cloudCoverage = 100, moonPhase = 0.5, current = {}): WeatherResponse {
   return {
-    current: { icon, cloudCoverage, condition: 'some weather', sunrise: SUNRISE, sunset: SUNSET },
+    current: {
+      icon, cloudCoverage, condition: 'some weather', windSpeed: 0, windDirection: 0, sunrise: SUNRISE, sunset: SUNSET, ...current,
+    },
     daily: [{ moonPhase }],
   } as unknown as WeatherResponse;
 }
@@ -50,11 +55,43 @@ describe('choosing the scene', () => {
   });
 
   it('follows the sun', () => {
-    expect(sceneLight(NOON, SUNRISE, SUNSET)).toBe('day');
-    expect(sceneLight(new Date('2026-12-29T13:00:00Z'), SUNRISE, SUNSET)).toBe('low-sun');
-    expect(sceneLight(new Date('2026-12-29T23:50:00Z'), SUNRISE, SUNSET)).toBe('low-sun');
-    expect(sceneLight(MIDNIGHT, SUNRISE, SUNSET)).toBe('night');
-    expect(sceneLight(new Date('2026-12-29T09:00:00Z'), SUNRISE, SUNSET)).toBe('night');
+    const at = (time: string) => sceneLight(new Date(`2026-12-${time}Z`), SUNRISE, SUNSET);
+    expect(at('29T18:28:30').light).toBe('day');
+    expect(at('29T18:28:30').progress).toBeCloseTo(0.5, 2);
+    expect(at('29T13:29:00')).toEqual({ light: 'sunrise', progress: 0.5 });
+    expect(at('29T23:28:00')).toEqual({ light: 'sunset', progress: 0.5 });
+    expect(at('30T06:28:30').light).toBe('night');
+    expect(at('30T06:28:30').progress).toBeCloseTo(0.5, 2);
+    // Before dawn, the times are already those of the day ahead.
+    expect(at('29T12:30:00').light).toBe('night');
+    expect(at('29T12:30:00').progress).toBeGreaterThan(0.9);
+  });
+
+  it('moves the sun from left to right, highest at midday', () => {
+    const morning = discFor({ light: 'day', progress: 0.1 });
+    const midday = discFor({ light: 'day', progress: 0.5 });
+    const afternoon = discFor({ light: 'day', progress: 0.9 });
+    expect(discFor({ light: 'sunrise', progress: 0.5 }).x).toBeLessThan(morning.x);
+    expect(morning.x).toBeLessThan(midday.x);
+    expect(midday.x).toBeLessThan(afternoon.x);
+    expect(afternoon.x).toBeLessThan(discFor({ light: 'sunset', progress: 0.5 }).x);
+    expect(midday.y).toBeLessThan(Math.min(morning.y, afternoon.y));
+  });
+
+  it('reads how hard it is raining from the description', () => {
+    const levels = ['drizzle', 'light rain', 'moderate rain', 'heavy intensity rain'].map(precipitationIntensity);
+    expect(levels).toEqual([...levels].sort((a, b) => a - b));
+    expect(new Set(levels).size).toBe(4);
+  });
+
+  it('blows a west wind to the left, since the picture faces south', () => {
+    expect(windAcross(20, 270)).toBeCloseTo(-20);
+    expect(windAcross(20, 90)).toBeCloseTo(20);
+    expect(windAcross(20, 180)).toBeCloseTo(0);
+  });
+
+  it('knows the seasons', () => {
+    expect([1, 4, 7, 10, 12].map(seasonOf)).toEqual(['winter', 'spring', 'summer', 'autumn', 'winter']);
   });
 });
 
@@ -77,7 +114,7 @@ describe('renderScene', () => {
     expect(share(renderScene(weather('clear-day', 0), NOON), 2, 550, 40, 570, 60)).toBe(1);
 
     const night = renderScene(weather('clear-night', 0, 0.5), MIDNIGHT);
-    expect(share(night, 2, 0, 0, SCENE_WIDTH, SCENE_HEIGHT)).toBe(0);
+    expect(share(night, 2, 0, 0, SCENE_WIDTH, 110)).toBe(0);
     expect(share(night, 0, 550, 40, 570, 60)).toBeGreaterThan(0.6);
   });
 
@@ -102,7 +139,26 @@ describe('renderScene', () => {
 
   it('covers the ground with snow only when it snows', () => {
     expect(share(renderScene(weather('snow'), NOON), 0, 0, 144, SCENE_WIDTH, SCENE_HEIGHT)).toBe(1);
-    expect(share(renderScene(weather('rain'), NOON), 1, 0, 144, SCENE_WIDTH, SCENE_HEIGHT)).toBe(1);
+    expect(share(renderScene(weather('rain'), NOON), 1, 0, 144, 500, SCENE_HEIGHT)).toBe(1);
+  });
+
+  it('lights the windows after dark and leaves only a few on late at night', () => {
+    const windows = new Uint8Array(SCENE_WIDTH * SCENE_HEIGHT).fill(Label.Black);
+    windows.fill(Label.Window, 120 * SCENE_WIDTH, 130 * SCENE_WIDTH);
+    windows.fill(Label.LateWindow, 130 * SCENE_WIDTH, 140 * SCENE_WIDTH);
+    const lit = (time: string) => {
+      const scene = renderScene(weather('cloudy'), new Date(time), windows);
+      return [share(scene, 0, 0, 120, SCENE_WIDTH, 130), share(scene, 0, 0, 130, SCENE_WIDTH, 140)];
+    };
+    expect(lit('2026-12-29T18:00:00Z')).toEqual([0, 0]);      // noon
+    expect(lit('2026-12-30T01:00:00Z')).toEqual([1, 1]);      // 7 PM
+    expect(lit('2026-12-30T07:00:00Z')).toEqual([0, 1]);      // 1 AM
+  });
+
+  it('strings lights along the eaves on December evenings only', () => {
+    const redAtEaves = (time: string) => share(renderScene(weather('cloudy'), new Date(time)), 2, 441, 112, 651, 117);
+    expect(redAtEaves('2026-12-30T01:00:00Z')).toBeGreaterThan(0);
+    expect(redAtEaves('2027-01-30T01:00:00Z')).toBe(0);
   });
 
   it('covers a lawn with a path in it, and lies on roofs but not on the walls under them', () => {
@@ -132,10 +188,10 @@ describe('renderScene', () => {
 });
 
 describe('foreground layers', () => {
-  it('has a neighborhood that leaves most of the sky open and reaches the bottom', () => {
-    const sky = neighborhood.filter((label) => label === Label.Sky).length / neighborhood.length;
-    expect(sky).toBeGreaterThan(0.6);
-    expect(neighborhood.subarray(-SCENE_WIDTH).every((label) => label === Label.Black)).toBe(true);
+  it('has a home that leaves most of the sky open and reaches the bottom', () => {
+    const sky = home.filter((label) => label === Label.Sky).length / home.length;
+    expect(sky).toBeGreaterThan(0.55);
+    expect(home.subarray(-SCENE_WIDTH).every((label) => label === Label.Black || label === Label.White)).toBe(true);
   });
 
   it('refuses a layer of the wrong size', () => {

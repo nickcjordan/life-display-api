@@ -1,9 +1,9 @@
-// Draws the weather scene for every condition and time of day, without calling
-// the weather API, so a change to the drawing can be looked at.
+// Draws the weather scene through a day, in every kind of weather and season,
+// without calling the weather API, so a change to the drawing can be looked at.
 //
 //   cd lambda && npm run build && node ../tools/scene-art/preview.js <folder> [seed]
 //
-// Writes <condition>-<light>.bin (what the device downloads) and .png for each.
+// Writes <name>.bin (what the device downloads) and .png for each.
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
@@ -19,15 +19,26 @@ fs.mkdirSync(folder, { recursive: true });
 const HOUR = 3600 * 1000;
 const icons = {
   clear: ['clear-day', 0, 'clear sky'],
-  partly: ['partly-cloudy-day', 20, 'few clouds'],
+  partly: ['partly-cloudy-day', 30, 'scattered clouds'],
   overcast: ['cloudy', 95, 'overcast clouds'],
-  rain: ['rain', 95, 'light rain'],
-  storm: ['thunderstorm', 95, 'thunderstorm'],
-  snow: ['snow', 95, 'light snow'],
+  drizzle: ['rain', 95, 'drizzle'],
+  rain: ['rain', 95, 'moderate rain'],
+  downpour: ['rain', 95, 'heavy intensity rain'],
+  storm: ['thunderstorm', 95, 'thunderstorm with heavy rain'],
+  flurries: ['snow', 95, 'light snow'],
+  snow: ['snow', 95, 'heavy snow'],
   fog: ['fog', 50, 'mist'],
 };
-const start = Date.UTC(2026, 11, 29) + Number(process.argv[3] || 0) * 24 * HOUR;
-const lights = { day: 19, 'low-sun': 23.4, night: 28 };
+// Hours are UTC on a day when the sun is up from 13:30 to 23:30: 7:30 AM to 5:30 PM in Dallas.
+const times = { dawn: 13.1, sunrise: 13.8, morning: 15, noon: 18.5, afternoon: 21.5, sunset: 23.2, dusk: 23.9, evening: 26, late: 31 };
+const cases = [
+  ...Object.keys(times).map((time) => ['clear', time]),
+  ...Object.keys(icons).flatMap((icon) => ['noon', 'sunset', 'evening'].map((time) => [icon, time])),
+  ['clear', 'noon', { wind: 28, name: 'windy' }],
+  ['downpour', 'noon', { wind: 30, name: 'downpour-windy' }],
+  ...[['spring', 3], ['summer', 6], ['autumn', 10]].flatMap(([name, month]) =>
+    ['noon', 'evening'].map((time) => ['clear', time, { month, name: `${name}-${time}` }])),
+];
 
 function png(planes, width, height) {
   const rows = Buffer.alloc((width * 3 + 1) * height);
@@ -58,21 +69,21 @@ function png(planes, width, height) {
   ]);
 }
 
-for (const [condition, [icon, cloudCoverage, description]] of Object.entries(icons)) {
-  for (const [light, hour] of Object.entries(lights)) {
-    const began = process.hrtime.bigint();
-    const scene = renderScene({
-      current: {
-        icon, cloudCoverage, condition: description,
-        sunrise: new Date(start + 13.5 * HOUR).toISOString(),
-        sunset: new Date(start + 23.5 * HOUR).toISOString(),
-      },
-      daily: [{ moonPhase: 0.7 }],
-    }, new Date(start + hour * HOUR));
-    const ms = Number(process.hrtime.bigint() - began) / 1e6;
-    const name = path.join(folder, `${condition}-${light}`);
-    fs.writeFileSync(name + '.bin', scene);
-    fs.writeFileSync(name + '.png', png(scene.subarray(12), scene.readUInt16BE(6), scene.readUInt16BE(8)));
-    console.log(`${path.basename(name)}: ${scene.length} bytes, flags ${scene[5]}, ${ms.toFixed(0)} ms`);
-  }
+for (const [condition, time, { wind = 4, month = 11, name } = {}] of cases) {
+  const [icon, cloudCoverage, description] = icons[condition];
+  const start = Date.UTC(2026, month, 12) + Number(process.argv[3] || 0) * 24 * HOUR;
+  const began = process.hrtime.bigint();
+  const scene = renderScene({
+    current: {
+      icon, cloudCoverage, condition: description, windSpeed: wind, windDirection: 290,
+      sunrise: new Date(start + (times[time] >= 30 ? 37.5 : 13.5) * HOUR).toISOString(),
+      sunset: new Date(start + (times[time] >= 30 ? 47.5 : 23.5) * HOUR).toISOString(),
+    },
+    daily: [{ moonPhase: 0.4 }],
+  }, new Date(start + times[time] * HOUR));
+  const ms = Number(process.hrtime.bigint() - began) / 1e6;
+  const file = path.join(folder, name || `${condition}-${time}`);
+  fs.writeFileSync(file + '.bin', scene);
+  fs.writeFileSync(file + '.png', png(scene.subarray(12), scene.readUInt16BE(6), scene.readUInt16BE(8)));
+  console.log(`${path.basename(file)}: ${scene.length} bytes, flags ${scene[5]}, ${ms.toFixed(0)} ms`);
 }
