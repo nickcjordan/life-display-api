@@ -8,7 +8,7 @@ import base64, os, zlib
 import cv2, numpy as np
 
 W, H = 800, 150
-SKY, FAR, MID, NEAR, BLACK, WHITE, WINDOW, LATE_WINDOW, LEAF_ON_BLACK, LEAF_ON_WALL, EAVES = range(11)
+SKY, FAR, MID, NEAR, BLACK, WHITE, WINDOW, LATE_WINDOW, LEAF_ON_BLACK, LEAF_ON_WALL, EAVES, CROWN = range(12)
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../lambda/src/scene/data/home.ts")
 G = 138                                                     # where the lawn starts
 yy, xx = np.mgrid[0:H, 0:W]
@@ -66,7 +66,22 @@ def small_tree(lab, x, rng):
         cv2.line(lab, (x + dx // 3, G - 15), (x + dx, G - up), WHITE, 1)
 
 
-def home(seed=5):
+def branch(lab, x, y, angle, length, width, depth, rng):
+    """A bare limb that forks into thinner ones, bending up a little as it goes."""
+    bend = angle * 0.9 + rng.uniform(-0.12, 0.12)
+    mx, my = x + np.sin(angle) * length / 2, y - np.cos(angle) * length / 2
+    ex, ey = mx + np.sin(bend) * length / 2, my - np.cos(bend) * length / 2
+    for a, b in (((x, y), (mx, my)), ((mx, my), (ex, ey))):
+        cv2.line(lab, tuple(int(round(v)) for v in a), tuple(int(round(v)) for v in b), BLACK, max(1, int(round(width))))
+    if depth == 0: return
+    spread = rng.uniform(0.32, 0.5)
+    forks = [-spread, spread * rng.uniform(0.7, 1.0)] + ([rng.uniform(-0.12, 0.12)] if rng.uniform() < 0.25 else [])
+    for turn in forks:
+        branch(lab, ex, ey, bend + turn, length * rng.uniform(0.7, 0.86), width * 0.64, depth - 1, rng)
+
+
+def home(seed=5, bare=False):
+    twigs = np.random.default_rng(23)
     rng = np.random.default_rng(seed)
     lab = np.zeros((H, W), np.uint8)
     treeline = 121 - 7 * np.abs(fbm(12, 30, 3)) - 3 * fbm(13, 160, 2)                      # far off, then a rise of open grass
@@ -102,17 +117,27 @@ def home(seed=5):
 
     # the big tree on the left
     poly(lab, [(390, G + 2), (394, 104), (400, 104), (405, G + 2)], BLACK)
-    for tip in ((372, 96), (424, 94)): cv2.line(lab, (397, 116), tip, BLACK, 3)
+    if bare:
+        for start, angle, length, width in (((397, 112), -0.62, 20, 5), ((397, 106), 0.02, 19, 6), ((398, 110), 0.66, 20, 5)):
+            branch(lab, *start, angle, length, width, 5, twigs)
+    else:
+        for tip in ((372, 96), (424, 94)): cv2.line(lab, (397, 116), tip, BLACK, 3)
     for cx, cy, rx, ry in ((397, 72, 40, 37), (372, 84, 32, 24), (422, 82, 34, 26), (384, 60, 26, 23), (412, 58, 24, 21)):
-        lab[leafy(cx, cy, rx, ry, rng, 6)] = BLACK
+        crown = leafy(cx, cy, rx, ry, rng, 6)
+        if not bare: lab[crown] = CROWN
     for x, y in ((356, 78), (366, 62), (428, 64), (440, 84), (404, 45), (378, 97), (418, 99)):    # sky between the leaves
-        cv2.ellipse(lab, (x, y), (int(rng.uniform(2, 4)), 2), 0, 0, 360, SKY, -1)
+        gap = int(rng.uniform(2, 4))
+        if not bare: cv2.ellipse(lab, (x, y), (gap, 2), 0, 0, 360, SKY, -1)
     # the many-stemmed tree on the right
-    for dx in (-22, -12, -3, 7, 20): cv2.line(lab, (700 + dx // 5, G), (700 + dx, 104), BLACK, 2)
+    for dx in (-22, -12, -3, 7, 20): 
+        cv2.line(lab, (700 + dx // 5, G), (700 + dx, 104), BLACK, 2)
+        if bare: branch(lab, 700 + dx, 104, dx / 32, 15, 2.2, 4 if abs(dx) > 10 else 3, twigs)
     for cx, cy, rx, ry in ((702, 80, 25, 34), (686, 90, 22, 22), (718, 88, 23, 24)):
-        lab[leafy(cx, cy, rx, ry, rng, 5)] = BLACK
+        crown = leafy(cx, cy, rx, ry, rng, 5)
+        if not bare: lab[crown] = CROWN
     for x, y in ((690, 72), (716, 74), (680, 92), (726, 96), (703, 52)):
-        cv2.ellipse(lab, (x, y), (int(rng.uniform(2, 4)), 2), 0, 0, 360, SKY, -1)
+        gap = int(rng.uniform(2, 4))
+        if not bare: cv2.ellipse(lab, (x, y), (gap, 2), 0, 0, 360, SKY, -1)
 
     lab[G:] = BLACK
     for y in range(G, H):                                                               # curving to the left
@@ -126,9 +151,11 @@ def home(seed=5):
 
 
 if __name__ == "__main__":
-    packed = base64.b64encode(zlib.compress(home().tobytes(), 9)).decode()
+    layers = {name: base64.b64encode(zlib.compress(home(bare=bare).tobytes(), 9)).decode()
+              for name, bare in (("HOME_LAYER", False), ("HOME_BARE_LAYER", True))}
     with open(OUT, "w", newline="\n") as f:
         f.write("// Written by tools/scene-art/home.py. Do not edit by hand.\n")
-        f.write("// An 800 x 150 foreground layer, one label per pixel, deflated and base64 encoded.\n")
-        f.write("export const HOME_LAYER =\n  '" + packed + "';\n")
-    print(f"wrote {os.path.normpath(OUT)}, {len(packed)} characters")
+        f.write("// 800 x 150 foreground layers, one label per pixel, deflated and base64 encoded.\n")
+        for name, packed in layers.items():
+            f.write(f"export const {name} =\n  '{packed}';\n")
+    print(f"wrote {os.path.normpath(OUT)}, {sum(map(len, layers.values()))} characters")

@@ -193,6 +193,16 @@ describe('renderScene', () => {
     }
   });
 
+  it('draws bare trees in winter and turning ones in autumn', () => {
+    const crown = [345, 40, 450, 95] as const;
+    const at = (day: string) => renderScene(
+      weather('cloudy', 100, 0.5, { sunrise: `${day}T12:00:00Z`, sunset: `${day}T23:30:00Z` }), new Date(`${day}T18:00:00Z`));
+    expect(share(at('2026-07-15'), 1, ...crown)).toBeGreaterThan(0.75);
+    expect(share(at('2027-01-15'), 1, ...crown)).toBeLessThan(0.6);
+    expect(share(at('2026-10-20'), 2, ...crown)).toBeGreaterThan(0.2);
+    expect(share(at('2026-07-15'), 2, ...crown)).toBeLessThan(0.05);
+  });
+
   it('strings lights along the eaves on December evenings only', () => {
     const redAtEaves = (time: string) => share(renderScene(weather('cloudy'), new Date(time)), 2, 441, 112, 651, 117);
     expect(redAtEaves('2026-12-30T01:00:00Z')).toBeGreaterThan(0);

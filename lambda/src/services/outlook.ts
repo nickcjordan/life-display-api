@@ -2,7 +2,7 @@ import { HourlyForecast, WeatherResponse } from '../models/weather';
 
 /**
  * What is worth knowing about the hours ahead: short phrases for the home
- * screen, and the facts behind them that the scene also draws.
+ * screen, and where the moon is.
  */
 
 const TIMEZONE = process.env.TIMEZONE || 'America/Chicago';
@@ -45,10 +45,6 @@ export function nextPrecipitation({ current, hourly }: WeatherResponse): Precipi
   return start ? { kind: WET[start.icon], now: false, at: onTheHour(start.time) } : null;
 }
 
-export function freezeAhead({ overnightLow }: WeatherResponse): boolean {
-  return overnightLow !== null && overnightLow <= FREEZING;
-}
-
 /** Whether the moon is up and how far across the sky it is, 0 to 1. Null when it is down. */
 export function moonProgress({ daily }: WeatherResponse, now: Date): number | null {
   const time = now.getTime();
@@ -79,7 +75,7 @@ export function highlightsFor(weather: WeatherResponse, now: Date): string[] {
     else phrases.push(`${falling.kind} past ${onTheHour(hourly[hourly.length - 1]?.time ?? 'midnight')}`);
   }
 
-  if (freezeAhead(weather)) {
+  if (overnightLow !== null && overnightLow <= FREEZING) {
     phrases.push(`Freeze ${localHour(now) < 9 ? 'this morning' : 'tonight'}, ${overnightLow}`);
   }
 

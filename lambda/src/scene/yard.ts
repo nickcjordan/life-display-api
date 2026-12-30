@@ -26,6 +26,7 @@ export function drawYard(canvas: Canvas, random: () => number, yard: Yard): void
   drawGrass(canvas, random, yard);
   if (condition === 'snow') drawSnowman(canvas, 118);
   if (wet) drawPuddles(canvas, intensity);
+  if (season === 'autumn') drawFallenLeaves(canvas, random);
   if (dry && light !== 'night' && windSpeed < CALM_MPH) drawBirds(canvas, random);
   if (dry && light === 'night' && season === 'summer') drawFireflies(canvas, random);
   drawFlag(canvas, yard, dark);
@@ -140,6 +141,21 @@ function drawBirds(canvas: Canvas, random: () => number): void {
         canvas.dot(x + side * t, y - lift, BLACK);
         if (t < 4) canvas.dot(x + side * t, y - lift + 1, BLACK);
       }
+    }
+  }
+}
+
+/** Leaves on the lawn, thickest under the two big trees. */
+function drawFallenLeaves(canvas: Canvas, random: () => number): void {
+  for (const [centre, spread, count] of [[397, 90, 80], [702, 60, 45]]) {
+    for (let n = 0; n < count; n++) {
+      const x = Math.round(centre + (random() + random() - 1) * spread);
+      const y = GROUND_Y + 1 + Math.floor(random() * (SCENE_HEIGHT - GROUND_Y - 2));
+      if (x > 520 && x < 570) continue;                // the walk
+      const ink = random() < 0.75 ? RED : WHITE;
+      canvas.dot(x, y, ink);
+      canvas.dot(x + 1, y, ink);
+      if (random() < 0.5) canvas.dot(x + 1, y - 1, ink);
     }
   }
 }

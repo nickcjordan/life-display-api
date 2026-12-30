@@ -38,11 +38,10 @@ const cases = [
   ['partly', 'noon', { wind: 13, name: 'breezy' }],
   ['clear', 'noon', { wind: 0, name: 'calm' }],
   ['downpour', 'noon', { wind: 30, name: 'downpour-windy' }],
-  ['clear', 'noon', { name: 'cue-umbrella', rainAhead: true }],
-  ['overcast', 'afternoon', { name: 'cue-freeze', temperature: 41, overnightLow: 28, wind: 9 }],
-  ['clear', 'evening', { name: 'cue-cold-night', temperature: 34, overnightLow: 26, wind: 3 }],
+  ['overcast', 'afternoon', { name: 'cue-smoke', temperature: 41, wind: 9 }],
+  ['clear', 'evening', { name: 'cue-cold-night', temperature: 34, wind: 3 }],
   ['clear', 'evening', { name: 'cue-no-moon', moonUp: false }],
-  ['partly', 'noon', { name: 'cue-all', temperature: 40, overnightLow: 30, rainAhead: true, wind: 14 }],
+  ['partly', 'noon', { name: 'cue-cold', temperature: 40, wind: 14 }],
   ...[['spring', 3], ['summer', 6], ['autumn', 10]].flatMap(([name, month]) =>
     ['noon', 'evening'].map((time) => ['clear', time, { month, name: `${name}-${time}` }])),
 ];
@@ -76,7 +75,7 @@ function png(planes, width, height) {
   ]);
 }
 
-for (const [condition, time, { wind = 4, month = 11, name, temperature = 60, overnightLow = 50, rainAhead = false, moonUp = true } = {}] of cases) {
+for (const [condition, time, { wind = 4, month = 11, name, temperature = 60, moonUp = true } = {}] of cases) {
   const [icon, cloudCoverage, description] = icons[condition];
   const start = Date.UTC(2026, month, 12) + Number(process.argv[3] || 0) * 24 * HOUR;
   const began = process.hrtime.bigint();
@@ -86,8 +85,8 @@ for (const [condition, time, { wind = 4, month = 11, name, temperature = 60, ove
       sunrise: new Date(start + (times[time] >= 30 ? 37.5 : 13.5) * HOUR).toISOString(),
       sunset: new Date(start + (times[time] >= 30 ? 47.5 : 23.5) * HOUR).toISOString(),
     },
-    overnightLow,
-    hourly: [{ time: '4:00 PM', icon: 'cloudy', precipitationProbability: 0 }, { time: '5:00 PM', icon: rainAhead ? 'rain' : 'cloudy', precipitationProbability: 80 }],
+    overnightLow: 50,
+    hourly: [{ time: '4:00 PM', icon: 'cloudy', precipitationProbability: 0 }, { time: '5:00 PM', icon: 'cloudy', precipitationProbability: 0 }],
     daily: [{
       moonPhase: 0.4,
       moonrise: new Date(start + (times[time] + (moonUp ? -5 : 3)) * HOUR).toISOString(),

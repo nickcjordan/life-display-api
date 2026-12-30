@@ -1,5 +1,5 @@
 import { WeatherResponse } from '../src/models/weather';
-import { highlightsFor, moonProgress, nextPrecipitation } from '../src/services/outlook';
+import { highlightsFor, moonProgress } from '../src/services/outlook';
 import { sceneOptions, sceneStage } from '../src/services/scene.service';
 
 // 3:07 PM on Tuesday 29 December 2026 in America/Chicago.
@@ -59,21 +59,12 @@ describe('the scene ahead', () => {
     expect(moonProgress(weather(), new Date('2026-12-30T12:01:00Z'))).toBeCloseTo(0.5, 1);
   });
 
-  it('puts out the umbrella only for rain that has not started', () => {
-    expect(sceneOptions(weather({ wet: [3, 6, 'rain'] }), NOW).umbrella).toBe(true);
-    expect(sceneOptions(weather({ icon: 'rain', wet: [0, 6, 'rain'] }), NOW).umbrella).toBe(false);
-    expect(sceneOptions(weather({ wet: [3, 6, 'snow'] }), NOW).umbrella).toBe(false);
-    expect(nextPrecipitation(weather())).toBeNull();
+  it('lights the fire when it is cold', () => {
+    expect(sceneOptions(weather({ temperature: 40 }), NOW).smoke).toBe(true);
+    expect(sceneOptions(weather(), NOW).smoke).toBe(false);
   });
 
-  it('covers the bushes before a freeze and lights the fire when it is cold', () => {
-    const cold = sceneOptions(weather({ low: 30, temperature: 40 }), NOW);
-    expect([cold.frostCovers, cold.smoke]).toEqual([true, true]);
-    const mild = sceneOptions(weather(), NOW);
-    expect([mild.frostCovers, mild.smoke]).toEqual([false, false]);
-  });
-
-  it('is a new stage when the umbrella comes out', () => {
-    expect(sceneStage(weather({ wet: [3, 6, 'rain'] }), NOW)).not.toBe(sceneStage(weather(), NOW));
+  it('is a new stage when the fire is lit', () => {
+    expect(sceneStage(weather({ temperature: 40 }), NOW)).not.toBe(sceneStage(weather(), NOW));
   });
 });
