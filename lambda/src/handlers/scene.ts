@@ -1,4 +1,5 @@
 import { APIGatewayProxyEvent, APIGatewayProxyResult } from 'aws-lambda';
+import { getForeground } from '../services/foreground.service';
 import { renderScene } from '../services/scene.service';
 import { weatherService } from '../services/weather.service';
 import { binaryResponse, errorResponse } from '../utils/response';
@@ -13,7 +14,8 @@ export async function sceneHandler(
 
   try {
     const now = new Date();
-    const scene = renderScene(await weatherService.getWeatherData(now), now);
+    const [weather, foreground] = await Promise.all([weatherService.getWeatherData(now), getForeground()]);
+    const scene = renderScene(weather, now, foreground);
 
     logger.info('Weather scene returned successfully', { bytes: scene.length });
 

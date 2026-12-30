@@ -22,7 +22,7 @@ All endpoints require the `x-api-key` header.
 
 - `lambda/src/services/scene.service.ts` picks the scene from the weather and describes the byte format.
 - `lambda/src/scene/scene.ts` draws the sky, and `halftone.ts` turns shades into ink dots using tone measurements of the real panel.
-- `lambda/src/scene/foreground.ts` lays the houses over the sky. The foreground is a separate layer, one label per pixel, so another drawing can take its place without changing the sky. `tools/scene-art/neighborhood.py` makes the current one.
+- `lambda/src/scene/foreground.ts` lays the houses over the sky. The foreground is a separate layer, one label per pixel, so another drawing can take its place without changing the sky. `tools/scene-art/neighborhood.py` makes the one in this repo. A private drawing in the same format, stored as the SecureString `/life-display/scene-foreground`, is used instead when it exists.
 
 To see every condition and time of day after a change:
 
