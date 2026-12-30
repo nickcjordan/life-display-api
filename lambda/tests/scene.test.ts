@@ -105,6 +105,19 @@ describe('renderScene', () => {
     expect(share(renderScene(weather('rain'), NOON), 1, 0, 144, SCENE_WIDTH, SCENE_HEIGHT)).toBe(1);
   });
 
+  it('covers a lawn with a path in it, and lies on roofs but not on the walls under them', () => {
+    const house = new Uint8Array(SCENE_WIDTH * SCENE_HEIGHT);
+    house.fill(Label.Near, 110 * SCENE_WIDTH, 120 * SCENE_WIDTH);    // a distant shape
+    house.fill(Label.Black, 120 * SCENE_WIDTH, 130 * SCENE_WIDTH);   // a roof
+    house.fill(Label.Near, 130 * SCENE_WIDTH, 140 * SCENE_WIDTH);    // a wall under it
+    house.fill(Label.Black, 140 * SCENE_WIDTH);
+    for (let y = 140; y < SCENE_HEIGHT; y++) house.fill(Label.White, y * SCENE_WIDTH + 400, y * SCENE_WIDTH + 420);
+    const scene = renderScene(weather('snow'), NOON, house);
+    expect(share(scene, 0, 0, 110, SCENE_WIDTH, 113)).toBe(1);
+    expect(share(scene, 1, 0, 130, SCENE_WIDTH, 133)).toBeGreaterThan(0.2);
+    expect(share(scene, 0, 0, 140, SCENE_WIDTH, SCENE_HEIGHT)).toBe(1);
+  });
+
   it('draws the same picture for the same weather and hour', () => {
     const render = () => renderScene(weather('thunderstorm'), NOON);
     expect(render().equals(render())).toBe(true);
