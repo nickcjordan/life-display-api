@@ -46,6 +46,13 @@ describe('highlightsFor', () => {
     expect(highlightsFor(weather(changes), NOW)).toEqual(expected);
   });
 
+  it('looks no further than twelve hours ahead', () => {
+    const data = weather();
+    const later = { ...data.hourly[0], time: '5:00 AM', icon: 'rain', precipitationProbability: 90, windGust: 50, feelsLike: 110 };
+    data.hourly.push(later, later);
+    expect(highlightsFor(data, NOW)).toEqual(['Sunset 5:28 PM']);
+  });
+
   it('warns of strong sun until it is low, and gives the sunrise after dark', () => {
     expect(highlightsFor(weather({ uv: 9 }), new Date('2026-12-29T17:00:00Z'))[0]).toBe('UV 9, very high');
     expect(highlightsFor(weather({ uv: 9 }), new Date('2026-12-30T02:00:00Z'))).toEqual(['Sunrise 7:29 AM']);

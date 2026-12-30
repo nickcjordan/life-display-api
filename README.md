@@ -8,7 +8,7 @@ One TypeScript Lambda sits behind API Gateway and serves three endpoints. Everyt
 
 | Endpoint | Description |
 |----------|-------------|
-| `GET /weather` | Current conditions, 12-hour hourly forecast, 8-day daily forecast, and any official weather alerts that have not ended |
+| `GET /weather` | Current conditions, 24-hour hourly forecast, 8-day daily forecast, and any official weather alerts that have not ended |
 | `GET /weather/scene` | A picture of the current weather for the top of the weather screen, as raw ink data. See [Weather scene](#weather-scene). Send `Accept: application/octet-stream`; without it the bytes come back as base64 text |
 | `GET /time` | Current time, date, greeting (e.g., "Good afternoon") |
 | `GET /news` | Eight headlines with a short description, taken in turn from the outlets in `lambda/src/config/news-sources.ts` |
