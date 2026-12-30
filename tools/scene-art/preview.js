@@ -38,6 +38,11 @@ const cases = [
   ['partly', 'noon', { wind: 13, name: 'breezy' }],
   ['clear', 'noon', { wind: 0, name: 'calm' }],
   ['downpour', 'noon', { wind: 30, name: 'downpour-windy' }],
+  ['clear', 'noon', { name: 'cue-umbrella', rainAhead: true }],
+  ['overcast', 'afternoon', { name: 'cue-freeze', temperature: 41, overnightLow: 28, wind: 9 }],
+  ['clear', 'evening', { name: 'cue-cold-night', temperature: 34, overnightLow: 26, wind: 3 }],
+  ['clear', 'evening', { name: 'cue-no-moon', moonUp: false }],
+  ['partly', 'noon', { name: 'cue-all', temperature: 40, overnightLow: 30, rainAhead: true, wind: 14 }],
   ...[['spring', 3], ['summer', 6], ['autumn', 10]].flatMap(([name, month]) =>
     ['noon', 'evening'].map((time) => ['clear', time, { month, name: `${name}-${time}` }])),
 ];
@@ -71,17 +76,23 @@ function png(planes, width, height) {
   ]);
 }
 
-for (const [condition, time, { wind = 4, month = 11, name } = {}] of cases) {
+for (const [condition, time, { wind = 4, month = 11, name, temperature = 60, overnightLow = 50, rainAhead = false, moonUp = true } = {}] of cases) {
   const [icon, cloudCoverage, description] = icons[condition];
   const start = Date.UTC(2026, month, 12) + Number(process.argv[3] || 0) * 24 * HOUR;
   const began = process.hrtime.bigint();
   const scene = renderScene({
     current: {
-      icon, cloudCoverage, condition: description, windSpeed: wind, windDirection: 290,
+      icon, cloudCoverage, temperature, condition: description, windSpeed: wind, windDirection: 290,
       sunrise: new Date(start + (times[time] >= 30 ? 37.5 : 13.5) * HOUR).toISOString(),
       sunset: new Date(start + (times[time] >= 30 ? 47.5 : 23.5) * HOUR).toISOString(),
     },
-    daily: [{ moonPhase: 0.4 }],
+    overnightLow,
+    hourly: [{ time: '4:00 PM', icon: 'cloudy', precipitationProbability: 0 }, { time: '5:00 PM', icon: rainAhead ? 'rain' : 'cloudy', precipitationProbability: 80 }],
+    daily: [{
+      moonPhase: 0.4,
+      moonrise: new Date(start + (times[time] + (moonUp ? -5 : 3)) * HOUR).toISOString(),
+      moonset: new Date(start + (times[time] + (moonUp ? 7 : 15)) * HOUR).toISOString(),
+    }],
   }, new Date(start + times[time] * HOUR));
   const ms = Number(process.hrtime.bigint() - began) / 1e6;
   const file = path.join(folder, name || `${condition}-${time}`);

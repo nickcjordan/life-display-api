@@ -3,6 +3,7 @@ import { HomeResponse, HomeWeather, HomeHour, HomeHeadline } from '../models/hom
 import { WeatherResponse } from '../models/weather';
 import { weatherService } from './weather.service';
 import { newsService } from './news.service';
+import { highlightsFor } from './outlook';
 import { sceneStage } from './scene.service';
 import { logger } from '../utils/logger';
 
@@ -32,7 +33,7 @@ export class HomeService {
     let weather: HomeWeather | null = null;
     let scene: string | null = null;
     if (weatherResult.status === 'fulfilled') {
-      weather = this.summariseWeather(weatherResult.value);
+      weather = this.summariseWeather(weatherResult.value, now);
       scene = sceneStage(weatherResult.value, now);
     } else {
       logger.warn('Home: weather unavailable', { reason: String(weatherResult.reason) });
@@ -75,7 +76,7 @@ export class HomeService {
     };
   }
 
-  private summariseWeather(data: WeatherResponse): HomeWeather {
+  private summariseWeather(data: WeatherResponse, now: Date): HomeWeather {
     // hourly[0] is the hour already under way, so the steps start at the
     // next one. Each step shows its first hour and the higher rain chance
     // of the hours it covers.
@@ -105,6 +106,7 @@ export class HomeService {
       low: today ? today.low : data.current.temperature,
       rainChance: today ? today.precipitationProbability : 0,
       windSpeed: data.current.windSpeed,
+      highlights: highlightsFor(data, now),
       alert: data.alerts.length > 0 ? { event: data.alerts[0].event, until: data.alerts[0].until } : null,
       hours,
       tomorrow: tomorrow

@@ -1,6 +1,7 @@
 import { BLACK, Canvas, RED, SCENE_HEIGHT, SCENE_WIDTH, TONE, WHITE, clamp, smooth } from './canvas';
 import { Foreground, Label, LandTones, Season, Windows, drawForeground } from './foreground';
 import { fractalNoise, seededRandom } from './noise';
+import { drawChimneySmoke, drawFrostCovers, drawUmbrella } from './porch';
 import { drawYard } from './yard';
 
 export type Condition = 'clear' | 'partly' | 'overcast' | 'rain' | 'storm' | 'snow' | 'fog';
@@ -10,8 +11,10 @@ export type Light = 'sunrise' | 'day' | 'sunset' | 'night';
 export interface SceneOptions {
   condition: Condition;
   light: Light;
-  /** How far through that light it is, from 0 at its start to 1 at its end. */
+  /** How far through that light it is, from 0 at its start to 1 at its end. At night, how far across the sky the moon is. */
   progress: number;
+  /** Whether the moon is above the horizon. Matters only at night. */
+  moonUp: boolean;
   /** 0 = new moon, 0.25 = first quarter, 0.5 = full, 0.75 = last quarter. */
   moonPhase: number;
   /** How hard it rains or snows, 0 to 1. */
@@ -29,6 +32,12 @@ export interface SceneOptions {
   foreground: Foreground;
   /** Whether that foreground has the open lawn that drawYard furnishes. */
   hasYard: boolean;
+  /** Smoke from the chimney: it is cold out. */
+  smoke: boolean;
+  /** Covers over the bushes: a freeze is coming. */
+  frostCovers: boolean;
+  /** An umbrella by the door: rain is coming. */
+  umbrella: boolean;
 }
 
 interface Disc { x: number; y: number; radius: number }
@@ -87,7 +96,7 @@ export function drawScene(options: SceneOptions): Canvas {
     canvas.solid.fill(BLACK);
     if (!covered) {
       drawStars(canvas, random);
-      drawMoon(canvas, disc, moonPhase);
+      if (options.moonUp) drawMoon(canvas, disc, moonPhase);
     }
   } else if (light === 'sunrise') {
     drawSunrise(canvas, disc);
@@ -110,7 +119,7 @@ export function drawScene(options: SceneOptions): Canvas {
   if (condition === 'storm') drawLightning(canvas, random);
   if (night) drawHorizonGlow(canvas);
 
-  const moonlight = covered ? 0.25 : 0.35 + 0.4 * ((1 - Math.cos(2 * Math.PI * moonPhase)) / 2);
+  const moonlight = covered || !options.moonUp ? 0.25 : 0.35 + 0.4 * ((1 - Math.cos(2 * Math.PI * moonPhase)) / 2);
   drawForeground(canvas, foreground, {
     tones: light === 'day' ? (wet ? TONES.wet : TONES.day) : TONES[light],
     snow: condition === 'snow',
@@ -121,7 +130,12 @@ export function drawScene(options: SceneOptions): Canvas {
     holidayLights: holidayLights && windows !== 'dark',
   });
 
-  if (options.hasYard) drawYard(canvas, random, options);
+  if (options.hasYard) {
+    if (options.smoke) drawChimneySmoke(canvas, foreground, wind, night || condition === 'storm');
+    drawYard(canvas, random, options);
+    if (options.frostCovers) drawFrostCovers(canvas);
+    if (options.umbrella) drawUmbrella(canvas);
+  }
 
   if (condition === 'fog') drawFogBanks(canvas, seed, night);
   if (wet) drawRain(canvas, random, intensity, wind);
@@ -452,7 +466,7 @@ export function clearForText(
   const { condition, light, foreground } = options;
   const whiteText = needsWhiteText(condition, light);
   const disc = discFor(options);
-  const discInSky = !isCovered(condition);
+  const discInSky = !isCovered(condition) && (light !== 'night' || options.moonUp);
   quieten(canvas, foreground, whiteText, (x, y) => {
     const outX = Math.max(x - conditionsRight, 0) / 3.5;
     const outY = Math.max(y - TEXT_BOTTOM, 0);

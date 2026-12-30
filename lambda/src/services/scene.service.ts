@@ -2,6 +2,7 @@ import { WeatherResponse } from '../models/weather';
 import { Canvas, SCENE_HEIGHT, SCENE_WIDTH } from '../scene/canvas';
 import { Foreground, Season, Windows, home } from '../scene/foreground';
 import { toInkPlanes } from '../scene/halftone';
+import { freezeAhead, localHour, moonProgress, nextPrecipitation } from './outlook';
 import { Condition, Light, SceneOptions, clearForText, drawScene } from '../scene/scene';
 
 /** The sun counts as low from this long before to this long after it rises or sets. */
@@ -11,6 +12,8 @@ const DAY_MS = 24 * HOUR_MS;
 /** Most windows are dark from 11 PM until 5 AM. */
 const LIGHTS_OUT_HOUR = 23;
 const LIGHTS_ON_HOUR = 5;
+/** People light the fire at or below this temperature. */
+const COLD = 45;
 const TIMEZONE = process.env.TIMEZONE || 'America/Chicago';
 /** At or above this share of cloud the sky is drawn as covered, below it as broken cloud. */
 const OVERCAST_FROM = 60;
@@ -73,20 +76,46 @@ function windowsAt(light: Light, progress: number, hour: number): Windows {
   return hour >= LIGHTS_OUT_HOUR || hour < LIGHTS_ON_HOUR ? 'late' : 'lit';
 }
 
-/**
- * The stage of the day the scene shows: its light and its windows. The home
- * screen redraws when this changes, so sunset and dusk are not missed.
- */
-export function sceneStage(weather: WeatherResponse, now: Date): string {
-  const { light, progress } = sceneLight(now, weather.current.sunrise, weather.current.sunset);
-  return `${light}/${windowsAt(light, progress, localMonthAndHour(now).hour)}`;
+function localMonth(now: Date): number {
+  return Number(new Intl.DateTimeFormat('en-US', { timeZone: TIMEZONE, month: 'numeric' }).format(now));
 }
 
-function localMonthAndHour(now: Date): { month: number; hour: number } {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: TIMEZONE, month: 'numeric', hour: 'numeric', hourCycle: 'h23' })
-    .formatToParts(now);
-  const value = (type: string) => Number(parts.find((part) => part.type === type)?.value);
-  return { month: value('month'), hour: value('hour') };
+/** Everything the scene shows for this weather at this moment. */
+export function sceneOptions(weather: WeatherResponse, now: Date, foreground: Foreground = home): SceneOptions {
+  const { icon, cloudCoverage, condition: description, temperature, sunrise, sunset, windSpeed, windDirection } = weather.current;
+  const { light, progress } = sceneLight(now, sunrise, sunset);
+  const month = localMonth(now);
+  const condition = sceneCondition(icon, cloudCoverage);
+  const moon = moonProgress(weather, now);
+  const precipitation = nextPrecipitation(weather);
+  return {
+    condition,
+    light,
+    progress: light === 'night' ? moon ?? progress : progress,
+    moonUp: moon !== null,
+    moonPhase: weather.daily[0]?.moonPhase ?? 0.5,
+    intensity: precipitationIntensity(description),
+    wind: windAcross(windSpeed, windDirection),
+    windSpeed,
+    season: seasonOf(month),
+    windows: windowsAt(light, progress, localHour(now)),
+    holidayLights: month === 12,
+    seed: Math.floor(now.getTime() / HOUR_MS),
+    foreground,
+    hasYard: foreground === home,
+    smoke: temperature <= COLD,
+    frostCovers: freezeAhead(weather) && condition !== 'snow',
+    umbrella: precipitation !== null && !precipitation.now && precipitation.kind !== 'Snow',
+  };
+}
+
+/**
+ * The parts of the scene that change in steps. The home screen redraws when
+ * this changes, so sunset, moonrise or the umbrella coming out are not missed.
+ */
+export function sceneStage(weather: WeatherResponse, now: Date): string {
+  const { light, windows, moonUp, smoke, frostCovers, umbrella } = sceneOptions(weather, now);
+  return JSON.stringify([light, windows, light === 'night' && moonUp, smoke, frostCovers, umbrella]);
 }
 
 /**
@@ -99,27 +128,10 @@ function localMonthAndHour(now: Date): { month: number; hour: number } {
  * leftmost pixel in the highest bit.
  */
 export function renderScene(weather: WeatherResponse, now: Date, foreground: Foreground = home): Buffer {
-  const { icon, cloudCoverage, condition, sunrise, sunset, windSpeed, windDirection } = weather.current;
-  const { light, progress } = sceneLight(now, sunrise, sunset);
-  const { month, hour } = localMonthAndHour(now);
-  const options: SceneOptions = {
-    condition: sceneCondition(icon, cloudCoverage),
-    light,
-    progress,
-    moonPhase: weather.daily[0]?.moonPhase ?? 0.5,
-    intensity: precipitationIntensity(condition),
-    wind: windAcross(windSpeed, windDirection),
-    windSpeed,
-    season: seasonOf(month),
-    windows: windowsAt(light, progress, hour),
-    holidayLights: month === 12,
-    seed: Math.floor(now.getTime() / HOUR_MS),
-    foreground,
-    hasYard: foreground === home,
-  };
+  const options = sceneOptions(weather, now, foreground);
   const canvas = drawScene(options);
   const whiteText = clearForText(canvas, options, {
-    conditionsRight: conditionsRight(condition),
+    conditionsRight: conditionsRight(weather.current.condition),
     cornerLeft: CORNER_LEFT,
   });
   return encode(canvas, whiteText);

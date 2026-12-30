@@ -25,9 +25,11 @@ const PLANE_BYTES = (SCENE_WIDTH / 8) * SCENE_HEIGHT;
 function weather(icon: string, cloudCoverage = 100, moonPhase = 0.5, current = {}): WeatherResponse {
   return {
     current: {
-      icon, cloudCoverage, condition: 'some weather', windSpeed: 0, windDirection: 0, sunrise: SUNRISE, sunset: SUNSET, ...current,
+      icon, cloudCoverage, temperature: 60, condition: 'some weather', windSpeed: 0, windDirection: 0, sunrise: SUNRISE, sunset: SUNSET, ...current,
     },
-    daily: [{ moonPhase }],
+    overnightLow: 50,
+    hourly: [],
+    daily: [{ moonPhase, moonrise: '2026-12-29T23:28:00.000Z', moonset: '2026-12-30T13:29:00.000Z' }],
   } as unknown as WeatherResponse;
 }
 
