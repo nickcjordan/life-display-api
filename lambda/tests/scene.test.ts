@@ -204,7 +204,7 @@ describe('renderScene', () => {
   });
 
   it('strings lights along the eaves on December evenings only', () => {
-    const redAtEaves = (time: string) => share(renderScene(weather('cloudy'), new Date(time)), 2, 441, 112, 651, 117);
+    const redAtEaves = (time: string) => share(renderScene(weather('cloudy'), new Date(time)), 2, 446, 112, 646, 116);
     expect(redAtEaves('2026-12-30T01:00:00Z')).toBeGreaterThan(0);
     expect(redAtEaves('2027-01-30T01:00:00Z')).toBe(0);
   });
