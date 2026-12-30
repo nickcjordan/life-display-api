@@ -64,28 +64,30 @@ export function drawForeground(canvas: Canvas, layer: Foreground, { tones, snow,
         else canvas.solid[i] = BLACK;
       } else {
         const [black, red] = tones[label - Label.Far];
-        canvas.setTone(i, black, red);
+        if (snow && label === Label.Near && hasOpenAirAbove(layer, x, y)) canvas.solid[i] = WHITE;
+        else canvas.setTone(i, black, red);
       }
     }
   }
 }
 
-/** The first row that is solid from edge to edge: everything from there down is ground. */
+/** The first row that is solid from edge to edge, paths included: everything from there down is ground. */
 function groundLine(layer: Foreground): number {
   for (let y = 0; y < SCENE_HEIGHT; y++) {
     const row = layer.subarray(y * SCENE_WIDTH, (y + 1) * SCENE_WIDTH);
-    if (row.every((label) => label === Label.Black)) return y;
+    if (row.every((label) => label === Label.Black || label === Label.White)) return y;
   }
   return SCENE_HEIGHT;
 }
 
-/** Whether a solid pixel is close enough under the top of its shape for snow to lie on it. */
+/** Whether a pixel is close enough under the top of its shape for snow to lie on it. */
 function hasOpenAirAbove(layer: Foreground, x: number, y: number): boolean {
+  const own = layer[y * SCENE_WIDTH + x];
   for (let up = 1; up <= SNOW_DEPTH; up++) {
     if (y - up < 0) return true;
+    // A paler label is something further away; a darker one shelters this pixel.
     const above = layer[(y - up) * SCENE_WIDTH + x];
-    if (above === Label.White) return false;
-    if (above !== Label.Black) return true;
+    if (above !== own) return above < own;
   }
   return false;
 }
