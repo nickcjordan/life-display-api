@@ -10,6 +10,9 @@ const LONGITUDE = process.env.LONGITUDE || '-96.6989';
 const LOCATION_NAME = process.env.LOCATION_NAME || 'Plano, TX';
 const TIMEZONE = process.env.TIMEZONE || 'America/Chicago';
 
+/** How many hours ahead the hourly forecast goes: a full day, for the weather screen's chart. */
+const HOURS = 24;
+
 export class WeatherService {
   /**
    * Fetch weather data from OpenWeatherMap and format for ESP32 display
@@ -77,7 +80,7 @@ export class WeatherService {
     };
 
     // Hourly forecast (next 12 hours)
-    const hourly: HourlyForecast[] = data.hourly.slice(0, 12).map((hour) => {
+    const hourly: HourlyForecast[] = data.hourly.slice(0, HOURS).map((hour) => {
       const hourDate = new Date(hour.dt * 1000);
       return {
         time: this.formatTime(hourDate),

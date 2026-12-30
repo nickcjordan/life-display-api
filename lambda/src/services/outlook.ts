@@ -8,6 +8,8 @@ import { HourlyForecast, WeatherResponse } from '../models/weather';
 const TIMEZONE = process.env.TIMEZONE || 'America/Chicago';
 const HOUR_MS = 60 * 60 * 1000;
 
+/** How far ahead the phrases look, so that "5 PM" can only mean the next one. */
+const HOURS_AHEAD = 12;
 /** An hour counts as wet from this chance of rain or snow, in percent. */
 const LIKELY = 40;
 const FREEZING = 32;
@@ -35,7 +37,7 @@ export interface Precipitation {
 /** The rain or snow falling now, or else the next in the coming twelve hours. */
 export function nextPrecipitation({ current, hourly }: WeatherResponse): Precipitation | null {
   // hourly[0] is the hour already under way; `current` is the better source for it.
-  const ahead = hourly.slice(1);
+  const ahead = hourly.slice(1, HOURS_AHEAD);
   const wet = (hour: HourlyForecast) => hour.icon in WET && hour.precipitationProbability >= LIKELY;
   if (current.icon in WET) {
     const dry = ahead.find((hour) => !wet(hour));
@@ -63,7 +65,8 @@ export function moonProgress({ daily }: WeatherResponse, now: Date): number | nu
  * little to say, the next sunset or sunrise fills in.
  */
 export function highlightsFor(weather: WeatherResponse, now: Date): string[] {
-  const { current, hourly, daily, overnightLow } = weather;
+  const { current, daily, overnightLow } = weather;
+  const hourly = weather.hourly.slice(0, HOURS_AHEAD);
   const [today, tomorrow] = daily;
   const time = now.getTime();
   const phrases: string[] = [];

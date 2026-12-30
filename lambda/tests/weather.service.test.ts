@@ -108,10 +108,10 @@ describe('weatherService', () => {
     expect(await lowAt(18)).toBe(10);
   });
 
-  it('returns 12 hours and every day, with precipitation as a percentage', async () => {
+  it('returns 24 hours and every day, with precipitation as a percentage', async () => {
     const result = await weatherService.getWeatherData();
 
-    expect(result.hourly).toHaveLength(12);
+    expect(result.hourly).toHaveLength(24);
     expect(result.hourly[0].precipitationProbability).toBe(26);
     expect(result.hourly[0].icon).toBe('rain');
 

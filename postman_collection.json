@@ -27,7 +27,7 @@
             "weather"
           ]
         },
-        "description": "Returns complete weather data for display rendering:\n- Current weather conditions (temp, feels like, humidity, wind, description, icon)\n- Hourly forecast for next 12 hours\n- Daily forecast for next 7 days\n\nAll temperatures in Fahrenheit, wind speeds in mph.\n\nResponse includes:\n- viewType: 'weather'\n- location: 'Plano, TX'\n- timezone: 'America/Chicago'\n- current: {temperature, feelsLike, humidity, windSpeed, description, icon}\n- hourly: Array of 12 hourly forecasts\n- daily: Array of 7 daily forecasts\n- timestamp: ISO 8601 timestamp"
+        "description": "Returns complete weather data for display rendering:\n- Current weather conditions (temp, feels like, humidity, wind, description, icon)\n- Hourly forecast for next 24 hours\n- Daily forecast for next 7 days\n\nAll temperatures in Fahrenheit, wind speeds in mph.\n\nResponse includes:\n- viewType: 'weather'\n- location: 'Plano, TX'\n- timezone: 'America/Chicago'\n- current: {temperature, feelsLike, humidity, windSpeed, description, icon}\n- hourly: Array of 24 hourly forecasts\n- daily: Array of 7 daily forecasts\n- timestamp: ISO 8601 timestamp"
       },
       "response": []
     },
