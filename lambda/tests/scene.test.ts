@@ -177,6 +177,11 @@ describe('renderScene', () => {
     expect(redBeside(0, 90).right).toBeLessThan(east.right / 2);
   });
 
+  it('keeps the whole outline of the flag, close under the text', () => {
+    const scene = renderScene(weather('clear-day', 0, 0.5, { windSpeed: 25, windDirection: 90 }), NOON);
+    for (let x = 236; x < 268; x++) expect(share(scene, 1, x, 84, x + 1, 94)).toBeGreaterThan(0);
+  });
+
   it('keeps the sun and moon clear of the line at the top right', () => {
     for (const light of ['day', 'night'] as const) {
       for (let progress = 0; progress <= 1; progress += 0.1) {
