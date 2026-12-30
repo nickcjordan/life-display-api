@@ -52,11 +52,11 @@ export function discFor({ light, progress }: Pick<SceneOptions, 'light' | 'progr
 
 /** Shades of the Far, Mid and Near parts of the foreground. Near is the brick of the house, so it is reddish. */
 const TONES: Record<'night' | 'sunrise' | 'sunset' | 'wet' | 'day', LandTones> = {
-  night: [[0.42, 0], [0.62, 0], [0.62, 0.24]],
-  sunrise: [[0.08, 0.2], [0.2, 0.16], [0.26, 0.38]],
-  sunset: [[0.24, 0.34], [0.4, 0.28], [0.46, 0.42]],
-  wet: [[0.4, 0], [0.52, 0], [0.44, 0.34]],
-  day: [[0.22, 0.04], [0.36, 0.03], [0.32, 0.38]],
+  night: [[0.42, 0], [0.62, 0], [0.67, 0.17]],
+  sunrise: [[0.08, 0.2], [0.2, 0.16], [0.32, 0.28]],
+  sunset: [[0.24, 0.34], [0.4, 0.28], [0.51, 0.32]],
+  wet: [[0.4, 0], [0.52, 0], [0.5, 0.25]],
+  day: [[0.22, 0.04], [0.36, 0.03], [0.38, 0.28]],
 };
 
 /** How dark a full cover of cloud is where it is lit, and how much darker underneath. */
