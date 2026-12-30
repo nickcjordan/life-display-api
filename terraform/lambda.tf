@@ -1,4 +1,8 @@
 # IAM Role for Lambda execution
+#
+# The pipeline can read this role, its attachment and its inline policy, but
+# not change them (see github-oidc.tf). Apply a change to any of the three
+# from a machine with admin credentials before merging it.
 resource "aws_iam_role" "lambda_execution" {
   name = "${var.project_name}-lambda-execution-role"
 

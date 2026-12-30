@@ -9,8 +9,10 @@
 # projects, so it is looked up here, not created.
 #
 # Changes to this file cannot be applied by the pipeline itself: the role may
-# read its own definition but not edit it. Apply them from a machine with
-# admin credentials.
+# read its own definition but not edit it. The same is true of the Lambda's
+# execution role and its policies in lambda.tf. Apply changes to either from a
+# machine with admin credentials, before merging; a merge that reaches the
+# pipeline first fails at the apply step.
 
 variable "github_repository" {
   description = "GitHub repository (owner/name) allowed to deploy"
@@ -35,6 +37,13 @@ locals {
   deploy_role_arn    = "arn:aws:iam::${local.account_id}:role/${local.deploy_role_name}"
   log_group_prefix   = "arn:aws:logs:${var.aws_region}:${local.account_id}:log-group"
   managed_ssm_params = "${local.ssm_arn_prefix}${var.ssm_prefix}/api-*"
+
+  # API Gateway permissions are HTTP verbs on paths of its management API.
+  # The REST API and the usage plan are named by id, so the paths below reach
+  # this project's API and nothing else in the account.
+  apigateway_arn_prefix = "arn:aws:apigateway:${var.aws_region}::"
+  rest_api_arn          = "${local.apigateway_arn_prefix}/restapis/${aws_api_gateway_rest_api.main.id}"
+  usage_plan_arn        = "${local.apigateway_arn_prefix}/usageplans/${aws_api_gateway_usage_plan.esp32_usage_plan.id}"
 }
 
 resource "aws_iam_role" "github_deploy" {
@@ -85,21 +94,47 @@ resource "aws_iam_role_policy" "github_deploy" {
         Action   = "lambda:*"
         Resource = "arn:aws:lambda:${var.aws_region}:${local.account_id}:function:${var.project_name}-*"
       },
+      # Only this project's REST API and usage plan, by id. Because the ids
+      # are fixed here, the pipeline cannot create either one from scratch or
+      # replace it: the new one would have an id this policy does not cover.
+      # That would be applied by hand, like any other change to this file.
       {
-        Sid      = "ApiGateway"
-        Effect   = "Allow"
-        Action   = ["apigateway:GET", "apigateway:POST", "apigateway:PUT", "apigateway:PATCH", "apigateway:DELETE"]
-        Resource = "arn:aws:apigateway:${var.aws_region}::/*"
+        Sid    = "ApiGateway"
+        Effect = "Allow"
+        Action = ["apigateway:GET", "apigateway:POST", "apigateway:PUT", "apigateway:PATCH", "apigateway:DELETE"]
+        Resource = [
+          local.rest_api_arn,
+          "${local.rest_api_arn}/*",
+          local.usage_plan_arn,
+          "${local.usage_plan_arn}/*",
+          # Any key id, because rotating the key (api_key_generation in
+          # api-gateway.tf) replaces it and the new key has a new id.
+          "${local.apigateway_arn_prefix}/apikeys/*",
+          # Tags are set through /tags/<resource ARN>. API Gateway allows a
+          # tag call only when the caller may also act on the resource being
+          # tagged, so this does not reach other projects' resources.
+          "${local.apigateway_arn_prefix}/tags/*",
+        ]
       },
+      # Creating the new key during a rotation. POST only: GET on this path
+      # would list every API key in the region.
       {
-        Sid    = "LambdaExecutionRole"
+        Sid      = "ApiGatewayCreateKey"
+        Effect   = "Allow"
+        Action   = "apigateway:POST"
+        Resource = "${local.apigateway_arn_prefix}/apikeys"
+      },
+      # Read only. The pipeline reads the execution role to plan, and hands
+      # it to the Lambda (next statement), but cannot change the role or its
+      # policies, so it cannot widen what the Lambda is allowed to do. Changes
+      # to the role in lambda.tf are applied by hand with admin credentials,
+      # the same way this file is.
+      {
+        Sid    = "ReadLambdaExecutionRole"
         Effect = "Allow"
         Action = [
-          "iam:GetRole", "iam:CreateRole", "iam:DeleteRole", "iam:UpdateRole",
-          "iam:UpdateAssumeRolePolicy", "iam:TagRole", "iam:UntagRole",
-          "iam:ListRolePolicies", "iam:ListAttachedRolePolicies", "iam:ListInstanceProfilesForRole",
-          "iam:GetRolePolicy", "iam:PutRolePolicy", "iam:DeleteRolePolicy",
-          "iam:AttachRolePolicy", "iam:DetachRolePolicy",
+          "iam:GetRole", "iam:ListRolePolicies", "iam:ListAttachedRolePolicies",
+          "iam:GetRolePolicy", "iam:ListInstanceProfilesForRole",
         ]
         Resource = local.lambda_role_arn
       },
