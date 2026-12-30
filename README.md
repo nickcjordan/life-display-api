@@ -85,9 +85,20 @@ GitHub Actions (`.github/workflows/ci.yml`) does the checking and the deploying:
 
 `main` requires the `Checks` job to pass, and the repo allows auto-merge, so a pull request with auto-merge turned on merges and deploys by itself once it is green.
 
-The deploy job gets short-lived AWS credentials through GitHub's OIDC login. It assumes the `life-display-github-deploy` role (`terraform/github-oidc.tf`), which only workflows on this repo's `main` branch can assume, and which is limited to this project's resources. It cannot read the hand-set secrets. The only GitHub secret is `AWS_DEPLOY_ROLE_ARN`, the role's ARN.
+The Lambda is built once, in the checks job, which has no AWS access. The deploy job downloads that build, so it deploys exactly what was tested and runs no npm package of its own. The actions the workflow uses are pinned to full commit SHAs.
 
-Changes to `terraform/github-oidc.tf` itself must be applied from a machine with admin credentials: the role can read its own definition but not edit it.
+The deploy job gets short-lived AWS credentials through GitHub's OIDC login. It assumes the `life-display-github-deploy` role (`terraform/github-oidc.tf`), which only workflows on this repo's `main` branch can assume, and which is limited to this project's resources: its Lambda, its REST API and usage plan, its log groups, the two parameters Terraform writes, and the Terraform state. It cannot read the hand-set secrets, and it cannot change any IAM role. The only GitHub secret is `AWS_DEPLOY_ROLE_ARN`, the role's ARN.
+
+### Changes the pipeline cannot apply
+
+Two kinds of change must be applied from a machine with admin credentials, because the deploy role can read these resources but not edit them:
+
+- Anything in `terraform/github-oidc.tf`: the deploy role and its policy.
+- The Lambda's execution role, its policy attachment and its inline policy in `terraform/lambda.tf`.
+
+Apply the change by hand first (see "Deploying by hand"), then merge. The pipeline then finds nothing left to do for those resources. If the merge goes first, the deploy job fails at `terraform apply` with an access-denied error, possibly after applying other changes from the same merge; apply by hand and re-run the job.
+
+The deploy role's policy names the REST API and the usage plan by id. Replacing either one, or creating them from scratch in a new account, is therefore also a by-hand apply.
 
 ## Deploying by hand
 

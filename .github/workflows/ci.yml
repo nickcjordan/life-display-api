@@ -2,6 +2,12 @@ name: CI
 
 # Every pull request runs the checks. Every push to main runs the checks and,
 # if they pass, deploys to AWS and smoke-tests the live API.
+#
+# The Lambda is built once, in the Checks job, which has no AWS access. The
+# Deploy job downloads that build and runs no npm package of its own.
+#
+# Actions are pinned to a full commit SHA, with the version it belongs to in
+# the trailing comment. To move to a newer version, change both.
 
 on:
   pull_request:
@@ -23,17 +29,20 @@ jobs:
       group: checks-${{ github.ref }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: lambda/package-lock.json
 
+      # --ignore-scripts: packages' install scripts are not run. Nothing in
+      # the lock file needs one on Linux, and this job's build is what gets
+      # deployed.
       - name: Install dependencies
         working-directory: lambda
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Typecheck
         working-directory: lambda
@@ -51,7 +60,17 @@ jobs:
         working-directory: lambda
         run: npm run build
 
-      - uses: hashicorp/setup-terraform@v4
+      # The compiled Lambda, handed to the Deploy job of this same run.
+      - name: Upload Lambda build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lambda-dist
+          path: lambda/dist
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
           terraform_version: "~1.14"
           terraform_wrapper: false
@@ -83,21 +102,22 @@ jobs:
       TF_IN_AUTOMATION: "true"
       AWS_REGION: us-east-1
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v7
+      # The Lambda as built and tested by the Checks job of this run. This job
+      # can get AWS credentials, so it installs and runs no npm packages.
+      - name: Download Lambda build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: lambda/package-lock.json
+          name: lambda-dist
+          path: lambda/dist
 
-      - name: Build Lambda
-        working-directory: lambda
-        run: |
-          npm ci
-          npm run build
+      # Terraform zips whatever is in lambda/dist, so stop here if the build
+      # did not arrive where the Lambda's handler setting expects it.
+      - name: Check the Lambda build is in place
+        run: test -f lambda/dist/index.js
 
-      - uses: hashicorp/setup-terraform@v4
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
           terraform_version: "~1.14"
           terraform_wrapper: false
@@ -106,7 +126,7 @@ jobs:
       # stored in GitHub; the secret is only the role's ARN, kept as a secret
       # so the AWS account ID stays out of this public repo and its logs.
       - name: Configure AWS credentials (OIDC)
-        uses: aws-actions/configure-aws-credentials@v6
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
