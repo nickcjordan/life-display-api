@@ -45,10 +45,16 @@ resource "aws_iam_role_policy" "lambda_read_secrets" {
 }
 
 # Archive Lambda deployment package
+#
+# The file mode is fixed so the zip, and so its hash, is the same wherever it
+# is built. Without it a zip built on Windows records different permissions
+# from one built by the pipeline on Linux, and a plan run by hand shows a
+# Lambda code update when the code has not changed.
 data "archive_file" "lambda_zip" {
-  type        = "zip"
-  source_dir  = "${path.module}/../lambda/dist"
-  output_path = "${path.module}/.terraform/lambda-deployment.zip"
+  type             = "zip"
+  source_dir       = "${path.module}/../lambda/dist"
+  output_path      = "${path.module}/.terraform/lambda-deployment.zip"
+  output_file_mode = "0644"
 }
 
 resource "aws_lambda_function" "config_handler" {
