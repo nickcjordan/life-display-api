@@ -1,12 +1,22 @@
 jest.mock('../src/config/news-sources', () => ({
   NEWS_SOURCES: [
-    { name: 'Alpha', topic: 'National', feedUrl: 'https://alpha.example/rss' },
-    { name: 'Beta', topic: 'World', feedUrl: 'https://beta.example/rss' },
-    { name: 'Gamma', topic: 'Technology', feedUrl: 'https://gamma.example/rss' },
+    { name: 'Alpha', topic: 'National', feedUrl: 'https://alpha.example/rss', backup: true },
+    { name: 'Beta', topic: 'World', feedUrl: 'https://beta.example/rss', backup: true },
+    { name: 'Gamma', topic: 'Technology', feedUrl: 'https://gamma.example/rss', backup: true },
+    { name: 'Delta', topic: 'Science', feedUrl: 'https://delta.example/rss' },
   ],
 }));
+jest.mock('../src/services/edition.service', () => ({ readEdition: jest.fn(), saveEdition: jest.fn() }));
+jest.mock('../src/services/headline-picker.service', () => ({ pickHeadlines: jest.fn() }));
 
 import { newsService } from '../src/services/news.service';
+import { readEdition, saveEdition } from '../src/services/edition.service';
+import { pickHeadlines } from '../src/services/headline-picker.service';
+import { NewsArticle } from '../src/models/news';
+
+const readMock = readEdition as jest.Mock;
+const saveMock = saveEdition as jest.Mock;
+const pickMock = pickHeadlines as jest.Mock;
 
 const fetchMock = jest.fn();
 global.fetch = fetchMock as unknown as typeof fetch;
@@ -54,6 +64,9 @@ const numbered = (prefix: string, count: number): Story[] =>
 describe('newsService', () => {
   beforeEach(() => {
     fetchMock.mockReset();
+    readMock.mockReset().mockResolvedValue(null);
+    saveMock.mockReset().mockResolvedValue(undefined);
+    pickMock.mockReset();
     newsService.clearCache();
   });
 
@@ -188,5 +201,75 @@ describe('newsService', () => {
     expect(url).toBe('https://alpha.example/rss');
     expect((options.headers as Record<string, string>)['User-Agent']).toBe('life-display/1.0');
     expect(options.signal).toBeDefined();
+  });
+
+  it('shows the saved edition without reading any outlet or asking the AI', async () => {
+    readMock.mockResolvedValue({ createdAt: NOW.toISOString(), articles: [{ title: 'Chosen earlier' }] });
+
+    const news = await newsService.getNewsData(NOW);
+
+    expect(news.articles.map((article) => article.title)).toEqual(['Chosen earlier']);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(pickMock).not.toHaveBeenCalled();
+  });
+
+  it('without an edition reads only the backup outlets, never the AI, and puts teasers last', async () => {
+    serve({
+      alpha: feed([{ title: 'Texas 2026: Year in Photos' }, { title: 'Senate passes budget' }]),
+      beta: feed([{ title: 'Why is the sky blue?' }]),
+      gamma: feed([{ title: 'Chip maker opens plant' }]),
+    });
+
+    const news = await newsService.getNewsData(NOW);
+
+    expect(news.articles.map((article) => article.title)).toEqual([
+      'Senate passes budget',
+      'Chip maker opens plant',
+      'Texas 2026: Year in Photos',
+      'Why is the sky blue?',
+    ]);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(pickMock).not.toHaveBeenCalled();
+  });
+
+  describe('publishEdition', () => {
+    const everyOutlet = () =>
+      serve({
+        alpha: feed([...numbered('Alpha', 4), { title: 'Two days old', date: 'Sun, 27 Dec 2026 18:00:00 GMT' }]),
+        beta: feed([{ title: 'ALPHA story 1!' }, ...numbered('Beta', 2)]),
+        gamma: 500,
+        delta: feed(numbered('Delta', 30)),
+      });
+
+    it('has the AI choose from every outlet, without old stories or repeats', async () => {
+      everyOutlet();
+      pickMock.mockImplementation(async (all: NewsArticle[]) => [all[25], all[0], all[5]]);
+
+      expect(await newsService.publishEdition(NOW)).toEqual({ chosenBy: 'ai', headlines: 3 });
+
+      // 4 from Alpha, 2 from Beta, and Delta's first 20
+      const offered = pickMock.mock.calls[0][0] as NewsArticle[];
+      expect(offered).toHaveLength(26);
+      expect(offered.map((article) => article.title)).not.toContain('Two days old');
+      const saved = saveMock.mock.calls[0][0] as { createdAt: string; articles: NewsArticle[] };
+      expect(saved.createdAt).toBe(NOW.toISOString());
+      expect(saved.articles.map((article) => article.title)).toEqual(['Delta story 20', 'Alpha story 1', 'Beta story 2']);
+    });
+
+    it('uses the word rules when the AI fails or picks too few', async () => {
+      for (const answer of [Promise.reject(new Error('AccessDenied')), Promise.resolve([])]) {
+        everyOutlet();
+        saveMock.mockClear();
+        pickMock.mockReturnValueOnce(answer);
+        expect(await newsService.publishEdition(NOW)).toEqual({ chosenBy: 'rules', headlines: 8 });
+        expect(saveMock).toHaveBeenCalledTimes(1);
+      }
+    });
+
+    it('keeps the last edition when no outlet can be reached', async () => {
+      serve({ alpha: 500, beta: 500, gamma: 500, delta: 500 });
+      await expect(newsService.publishEdition(NOW)).rejects.toThrow('No news source could be reached');
+      expect(saveMock).not.toHaveBeenCalled();
+    });
   });
 });

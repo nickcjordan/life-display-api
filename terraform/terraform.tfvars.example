@@ -9,7 +9,7 @@
 # project_name = "life-display-api"
 
 # lambda_memory_size = 256
-# lambda_timeout     = 30
+# lambda_timeout     = 90
 
 # enable_cors        = true
 # cors_allow_origins = "*"

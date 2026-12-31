@@ -11,7 +11,7 @@ One TypeScript Lambda sits behind API Gateway and serves three endpoints. Everyt
 | `GET /weather` | Current conditions, 24-hour hourly forecast, 8-day daily forecast, and any official weather alerts that have not ended |
 | `GET /weather/scene` | A picture of the current weather for the top of the weather screen, as raw ink data. See [Weather scene](#weather-scene). Send `Accept: application/octet-stream`; without it the bytes come back as base64 text |
 | `GET /time` | Current time, date, greeting (e.g., "Good afternoon"), birthdays and anniversaries |
-| `GET /news` | Eight headlines with a short description, taken in turn from the outlets in `lambda/src/config/news-sources.ts` |
+| `GET /news` | Up to eight headlines with a short description, from the current news edition. See [News](#news) |
 | `GET /home` | The home dashboard in one small response: date, current weather, the first weather alert if there is one, the next twelve hours in two-hour steps, tomorrow, the top three headlines, and any birthday or anniversary that falls today. Carries a `contentHash` that changes only when something shown changes |
 
 All endpoints require the `x-api-key` header.
@@ -35,17 +35,26 @@ cd lambda && npm run build && node ../tools/scene-art/preview.js ../build/scenes
 | Service | Used for |
 |---------|----------|
 | [OpenWeatherMap One Call API 3.0](https://openweathermap.org/api/one-call-3) | Weather data |
-| The RSS feeds of NPR, BBC News, The Texas Tribune and Ars Technica | News headlines. No key or quota; the list is in `lambda/src/config/news-sources.ts` |
+| The RSS feeds of about 15 news outlets | News headlines. No key or quota; the list is in `lambda/src/config/news-sources.ts` |
+| Claude, through Amazon Bedrock | Chooses the headlines, twice a day. No key: the Lambda's role may call one model |
 
 ## News
 
-The news comes from outlets you choose, not from an aggregator. `lambda/src/config/news-sources.ts` lists each outlet's name, topic and feed URL. Headlines are taken in turn, one from each outlet, so the home screen's three headlines are the leading story of the first three outlets in the list.
+The news comes from outlets you choose, not from an aggregator. `lambda/src/config/news-sources.ts` lists each outlet's name, topic and feed URL.
 
-- To change what the display shows, edit that list and push.
-- An outlet that cannot be reached is left out; the others still show.
-- Stories more than three days old are left out.
+The display cannot be clicked, so a headline has to say something on its own. Twice a day, at 5:45 AM and 4:45 PM, a schedule (`terraform/news-schedule.tf`) runs the news edition job:
+
+1. It reads every outlet and keeps stories from the last 30 hours, usually 200 to 300 of them.
+2. The AI chooses up to eight and puts the most important first. It leaves out teasers, galleries and lists, and keeps one headline per event. It only chooses: headlines are shown as the outlet wrote them. The instructions are in `lambda/src/services/headline-picker.service.ts`.
+3. The result is saved in `/life-display/news-edition`.
+
+Every display refresh reads the saved edition and never calls the AI.
+
+- If the AI cannot be asked, the word rules in `lambda/src/utils/headline-rules.ts` choose instead.
+- If there is no edition from the last 20 hours, the outlets marked `backup` are read directly and the word rules are used.
+- To change what can be chosen, edit the list of outlets and push. An outlet that cannot be reached is left out.
+- To make a new edition now: `aws lambda invoke --function-name <lambda_function_name output> --cli-binary-format raw-in-base64-out --payload '{"job":"news-edition"}' out.json`
 - Text is converted to plain ASCII, because the display's fonts have nothing else: curly quotes and dashes become straight ones and accents are dropped.
-- Headlines are reused for ten minutes while the Lambda stays warm.
 
 ## Secrets
 
@@ -55,6 +64,7 @@ No secret is stored in this repo, in a git-ignored file, or in a Terraform varia
 |-----------|--------|---------|
 | `/life-display/openweather-api-key` | You, by hand | Lambda, at runtime |
 | `/life-display/special-days` | You, by hand | Lambda, at runtime |
+| `/life-display/news-edition` | Lambda, twice a day | Lambda, at runtime |
 | `/life-display/wifi-ssid` | You, by hand | Firmware `scripts/gen-secrets.ps1` |
 | `/life-display/wifi-password` | You, by hand | Firmware `scripts/gen-secrets.ps1` |
 | `/life-display/api-key` | Terraform | Firmware `scripts/gen-secrets.ps1` |
@@ -129,7 +139,8 @@ The deploy job gets short-lived AWS credentials through GitHub's OIDC login. It 
 Two kinds of change must be applied from a machine with admin credentials, because the deploy role can read these resources but not edit them:
 
 - Anything in `terraform/github-oidc.tf`: the deploy role and its policy.
-- The Lambda's execution role, its policy attachment and its inline policy in `terraform/lambda.tf`.
+- The Lambda's execution role, its policy attachment and its inline policies in `terraform/lambda.tf`.
+- The news edition schedule and its role in `terraform/news-schedule.tf`.
 
 Apply the change by hand first (see "Deploying by hand"), then merge. The pipeline then finds nothing left to do for those resources. If the merge goes first, the deploy job fails at `terraform apply` with an access-denied error, possibly after applying other changes from the same merge; apply by hand and re-run the job.
 

@@ -23,9 +23,9 @@ variable "lambda_memory_size" {
 }
 
 variable "lambda_timeout" {
-  description = "Lambda function timeout in seconds"
+  description = "Lambda function timeout in seconds. API requests are cut off by API Gateway at 29; the news edition job needs longer"
   type        = number
-  default     = 30
+  default     = 90
 }
 
 variable "enable_cors" {

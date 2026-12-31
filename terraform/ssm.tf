@@ -16,12 +16,17 @@
 #   /life-display/api-key               API Gateway key the ESP32 sends
 #   /life-display/api-base-url          Base URL of the deployed API (String)
 #
+# Written by the Lambda itself, twice a day:
+#
+#   /life-display/news-edition          The headlines being shown (String)
+#
 # The firmware repo's scripts/gen-secrets.ps1 reads the WiFi and API ones to
 # build src/config/secrets.h.
 
 locals {
   ssm_openweather_api_key = "${var.ssm_prefix}/openweather-api-key"
   ssm_special_days        = "${var.ssm_prefix}/special-days"
+  ssm_news_edition        = "${var.ssm_prefix}/news-edition"
 
   # Parameter names start with "/", so the ARN is "...:parameter" + name.
   ssm_arn_prefix = "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter"
