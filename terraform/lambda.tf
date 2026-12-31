@@ -24,7 +24,8 @@ resource "aws_iam_role_policy_attachment" "lambda_logs" {
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
 }
 
-# Let the Lambda read (and decrypt) only the one third-party API key it uses.
+# Let the Lambda read (and decrypt) only the parameters it uses: the weather
+# API key, and the birthdays and anniversaries for the calendar.
 # No kms:Decrypt statement is needed: the parameters use the AWS-managed
 # aws/ssm key, whose key policy already allows decryption through SSM for
 # principals in this account that are allowed to read the parameter.
@@ -39,6 +40,7 @@ resource "aws_iam_role_policy" "lambda_read_secrets" {
       Action = "ssm:GetParameter"
       Resource = [
         "${local.ssm_arn_prefix}${local.ssm_openweather_api_key}",
+        "${local.ssm_arn_prefix}${local.ssm_special_days}",
       ]
     }]
   })
@@ -70,6 +72,7 @@ resource "aws_lambda_function" "config_handler" {
   environment {
     variables = {
       OPENWEATHER_API_KEY_PARAM           = local.ssm_openweather_api_key
+      SPECIAL_DAYS_PARAM                  = local.ssm_special_days
       LATITUDE                            = var.latitude
       LONGITUDE                           = var.longitude
       LOCATION_NAME                       = var.location_name

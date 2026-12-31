@@ -10,7 +10,7 @@ One TypeScript Lambda sits behind API Gateway and serves three endpoints. Everyt
 |----------|-------------|
 | `GET /weather` | Current conditions, 24-hour hourly forecast, 8-day daily forecast, and any official weather alerts that have not ended |
 | `GET /weather/scene` | A picture of the current weather for the top of the weather screen, as raw ink data. See [Weather scene](#weather-scene). Send `Accept: application/octet-stream`; without it the bytes come back as base64 text |
-| `GET /time` | Current time, date, greeting (e.g., "Good afternoon") |
+| `GET /time` | Current time, date, greeting (e.g., "Good afternoon"), birthdays and anniversaries |
 | `GET /news` | Eight headlines with a short description, taken in turn from the outlets in `lambda/src/config/news-sources.ts` |
 | `GET /home` | The home dashboard in one small response: date, current weather, the first weather alert if there is one, the next twelve hours in two-hour steps, tomorrow, and the top three headlines. Carries a `contentHash` that changes only when something shown changes |
 
@@ -54,6 +54,7 @@ No secret is stored in this repo, in a git-ignored file, or in a Terraform varia
 | Parameter | Set by | Read by |
 |-----------|--------|---------|
 | `/life-display/openweather-api-key` | You, by hand | Lambda, at runtime |
+| `/life-display/special-days` | You, by hand | Lambda, at runtime |
 | `/life-display/wifi-ssid` | You, by hand | Firmware `scripts/gen-secrets.ps1` |
 | `/life-display/wifi-password` | You, by hand | Firmware `scripts/gen-secrets.ps1` |
 | `/life-display/api-key` | Terraform | Firmware `scripts/gen-secrets.ps1` |
@@ -76,6 +77,25 @@ read -rsp "New value: " v && MSYS_NO_PATHCONV=1 aws ssm put-parameter --name /li
 The Lambda caches each key for five minutes, so a rotated key is picked up without a redeploy. A newly generated OpenWeatherMap key is rejected with a 401 until OpenWeatherMap activates it, which can take from a few minutes to a couple of hours, so keep the old key until the new one works.
 
 To rotate the API Gateway key the ESP32 uses, raise the number in `terraform_data.api_key_generation` in `terraform/api-gateway.tf` and merge. The pipeline replaces the key and stores the new value. Then regenerate `secrets.h` in the firmware repo and reflash; the device's requests are refused until that is done.
+
+### Birthdays and anniversaries
+
+The calendar screen's birthdays and anniversaries are private, so they are in `/life-display/special-days` and never in this repo. The value is a JSON list; `kind` is `birthday` or `anniversary`:
+
+```json
+[
+  {"date": "03-05", "name": "Alex", "kind": "birthday"},
+  {"date": "06-21", "name": "Anniversary", "kind": "anniversary"}
+]
+```
+
+To change them, edit a copy kept outside the repo and store it (Git Bash; the path must be a Windows one, such as `C:/Users/you/special-days.json`):
+
+```bash
+MSYS_NO_PATHCONV=1 aws ssm put-parameter --name /life-display/special-days --type SecureString --overwrite --value file://C:/Users/you/special-days.json
+```
+
+The Lambda picks up the change within five minutes, and the calendar at its next refresh.
 
 ## Terraform state
 
