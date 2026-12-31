@@ -256,6 +256,13 @@ describe('newsService', () => {
       expect(saved.articles.map((article) => article.title)).toEqual(['Delta story 20', 'Alpha story 1', 'Beta story 2']);
     });
 
+    it('drops obvious teasers before asking the AI', async () => {
+      serve({ alpha: feed([{ title: 'Why is the sky blue?' }, ...numbered('Alpha', 9)]), beta: 500, gamma: 500, delta: 500 });
+      pickMock.mockImplementation(async (all: NewsArticle[]) => all.slice(0, 8));
+      await newsService.publishEdition(NOW);
+      expect(pickMock.mock.calls[0][0]).toHaveLength(9);
+    });
+
     it('uses the word rules when the AI fails or picks too few', async () => {
       for (const answer of [Promise.reject(new Error('AccessDenied')), Promise.resolve([])]) {
         everyOutlet();

@@ -70,7 +70,10 @@ export class NewsService {
    */
   async publishEdition(now: Date = new Date()): Promise<{ chosenBy: 'ai' | 'rules'; headlines: number }> {
     const perSource = await this.fetchSources(NEWS_SOURCES, now);
-    const candidates = this.editionCandidates(perSource, now);
+    const recent = this.editionCandidates(perSource, now);
+    // Obvious teasers are dropped before the AI is asked: fewer to pay for
+    const informative = recent.filter((article) => !looksLikeTeaser(article.title));
+    const candidates = informative.length >= NEWS_MAX_ARTICLES ? informative : recent;
     if (candidates.length === 0) throw new Error('No news source could be reached');
 
     let chosenBy: 'ai' | 'rules' = 'ai';

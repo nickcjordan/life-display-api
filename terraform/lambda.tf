@@ -46,9 +46,8 @@ resource "aws_iam_role_policy" "lambda_read_secrets" {
   })
 }
 
-# Let the Lambda save and read the current news edition, and ask one AI model
-# to choose it. The model is called through its global inference profile, which
-# needs permission on the profile and on the model it routes to.
+# Let the Lambda save and read the current news edition, and read the
+# Anthropic API key it uses to have Claude choose the headlines.
 resource "aws_iam_role_policy" "lambda_news_edition" {
   name = "${var.project_name}-news-edition"
   role = aws_iam_role.lambda_execution.id
@@ -62,20 +61,12 @@ resource "aws_iam_role_policy" "lambda_news_edition" {
         Resource = "${local.ssm_arn_prefix}${local.ssm_news_edition}"
       },
       {
-        Effect = "Allow"
-        Action = "bedrock:InvokeModel"
-        Resource = [
-          "arn:aws:bedrock:${var.aws_region}:${data.aws_caller_identity.current.account_id}:inference-profile/global.${local.headline_model}",
-          "arn:aws:bedrock:${var.aws_region}::foundation-model/${local.headline_model}",
-          "arn:aws:bedrock:::foundation-model/${local.headline_model}",
-        ]
+        Effect   = "Allow"
+        Action   = "ssm:GetParameter"
+        Resource = "${local.ssm_arn_prefix}${local.ssm_anthropic_api_key}"
       },
     ]
   })
-}
-
-locals {
-  headline_model = "anthropic.claude-haiku-5-5"
 }
 
 # Archive Lambda deployment package
@@ -106,7 +97,7 @@ resource "aws_lambda_function" "config_handler" {
       OPENWEATHER_API_KEY_PARAM           = local.ssm_openweather_api_key
       SPECIAL_DAYS_PARAM                  = local.ssm_special_days
       NEWS_EDITION_PARAM                  = local.ssm_news_edition
-      HEADLINE_MODEL_ID                   = "global.${local.headline_model}"
+      ANTHROPIC_API_KEY_PARAM             = local.ssm_anthropic_api_key
       LATITUDE                            = var.latitude
       LONGITUDE                           = var.longitude
       LOCATION_NAME                       = var.location_name

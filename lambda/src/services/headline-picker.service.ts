@@ -1,18 +1,18 @@
-import { BedrockRuntimeClient, InvokeModelCommand } from '@aws-sdk/client-bedrock-runtime';
+import Anthropic from '@anthropic-ai/sdk';
 import { NewsArticle } from '../models/news';
 import { logger } from '../utils/logger';
+import { getSecret } from './secrets.service';
 
 /**
- * Asks Claude, through Amazon Bedrock, which headlines are worth showing.
- * It only chooses: headlines are shown exactly as the outlet wrote them.
+ * Asks Claude which headlines are worth showing. It only chooses: headlines
+ * are shown exactly as the outlet wrote them.
  *
- * There is no API key. The Lambda's role may call this one model (see
- * terraform/lambda.tf). Like the SSM client, the Bedrock client is provided
- * by the Lambda Node.js runtime and is not bundled.
+ * This is the only use of the Anthropic API, and only the scheduled news
+ * edition calls it. The request holds public headlines and nothing else.
  */
-const MODEL_ID = process.env.HEADLINE_MODEL_ID || 'global.anthropic.claude-haiku-5-5';
-const REQUEST_TIMEOUT_MS = 45_000;
-const SUMMARY_MAX_LENGTH = 160;
+const MODEL = 'claude-haiku-5-5';
+const REQUEST_TIMEOUT_MS = 35_000;
+const MAX_RETRIES = 1;
 
 const INSTRUCTIONS = `You are the editor of a small e-ink display on the wall of a home in North Texas. Choose the headlines it shows until the next edition, about half a day from now.
 
@@ -23,7 +23,7 @@ Never choose:
 - photo galleries, videos, podcasts, quizzes, newsletters, news briefs and other roundups
 - lists, tips, reviews, best-of and year-end pieces, or self-promotion by the outlet
 - opinion, profiles, interviews and features with no news in the headline
-- headlines too vague to understand without the summary
+- headlines too vague to understand without reading the story
 - celebrity gossip, and minor crime, accident or sports items that matter only to the people involved
 
 From those that qualify, choose what a curious adult here would most want to know, most important first. Weigh how many people it affects, how much it matters to someone living in the Dallas area, and how new it is. The first three get the most prominent place, so they should be the day's most significant news on three different subjects.
@@ -47,47 +47,36 @@ const ANSWER_SCHEMA = {
   additionalProperties: false,
 };
 
-interface ModelAnswer {
-  stop_reason?: string;
-  content?: { type: string; text?: string }[];
-  usage?: { input_tokens?: number; output_tokens?: number };
-}
-
-const client = new BedrockRuntimeClient({});
-
-/** The chosen articles, best first. Throws if the model cannot be asked or its answer is unusable. */
+/** The chosen articles, best first. Throws if Claude cannot be asked or its answer is unusable. */
 export async function pickHeadlines(candidates: NewsArticle[], count: number): Promise<NewsArticle[]> {
-  const list = candidates.map((article, index) => ({
-    id: index + 1,
-    outlet: article.source,
-    topic: article.topic,
-    published: article.publishedAt.slice(0, 16),
-    headline: article.title,
-    summary: article.description.slice(0, SUMMARY_MAX_LENGTH),
-  }));
+  const client = new Anthropic({
+    apiKey: await getSecret(process.env.ANTHROPIC_API_KEY_PARAM || ''),
+    timeout: REQUEST_TIMEOUT_MS,
+    maxRetries: MAX_RETRIES,
+  });
 
-  const response = await client.send(
-    new InvokeModelCommand({
-      modelId: MODEL_ID,
-      contentType: 'application/json',
-      accept: 'application/json',
-      body: JSON.stringify({
-        anthropic_version: 'bedrock-2023-05-31',
-        max_tokens: 8000,
-        system: INSTRUCTIONS,
-        output_config: { effort: 'medium', format: { type: 'json_schema', schema: ANSWER_SCHEMA } },
-        messages: [{ role: 'user', content: `Choose ${count} headlines.\n\n${JSON.stringify(list)}` }],
-      }),
-    }),
-    { abortSignal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }
-  );
+  // Headlines only, one per line: the reader sees nothing else either, and
+  // it keeps the request small
+  const list = candidates.map((article, index) => `${index + 1} | ${article.source} | ${article.topic} | ${article.title}`);
 
-  const answer = JSON.parse(new TextDecoder().decode(response.body)) as ModelAnswer;
+  const answer = await client.messages.create({
+    model: MODEL,
+    max_tokens: 8000,
+    system: INSTRUCTIONS,
+    output_config: { effort: 'medium', format: { type: 'json_schema', schema: ANSWER_SCHEMA } },
+    messages: [
+      {
+        role: 'user',
+        content: `Choose ${count} headlines. Each line is: id | outlet | topic | headline\n\n${list.join('\n')}`,
+      },
+    ],
+  });
+
   if (answer.stop_reason !== 'end_turn') {
     throw new Error(`Headline model stopped with ${answer.stop_reason}`);
   }
 
-  const text = answer.content?.find((block) => block.type === 'text')?.text ?? '';
+  const text = answer.content.find((block) => block.type === 'text')?.text ?? '';
   const { picks } = JSON.parse(text) as { picks?: unknown };
   if (!Array.isArray(picks)) throw new Error('Headline model gave no picks');
 
@@ -100,8 +89,8 @@ export async function pickHeadlines(candidates: NewsArticle[], count: number): P
   logger.info('Headlines picked', {
     candidates: candidates.length,
     picked: chosen.length,
-    inputTokens: answer.usage?.input_tokens,
-    outputTokens: answer.usage?.output_tokens,
+    inputTokens: answer.usage.input_tokens,
+    outputTokens: answer.usage.output_tokens,
   });
   return chosen;
 }

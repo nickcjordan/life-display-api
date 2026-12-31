@@ -36,7 +36,7 @@ cd lambda && npm run build && node ../tools/scene-art/preview.js ../build/scenes
 |---------|----------|
 | [OpenWeatherMap One Call API 3.0](https://openweathermap.org/api/one-call-3) | Weather data |
 | The RSS feeds of about 15 news outlets | News headlines. No key or quota; the list is in `lambda/src/config/news-sources.ts` |
-| Claude, through Amazon Bedrock | Chooses the headlines, twice a day. No key: the Lambda's role may call one model |
+| [Claude API](https://platform.claude.com/docs) (Claude Haiku 5.5) | Chooses the headlines, twice a day |
 
 ## News
 
@@ -45,12 +45,12 @@ The news comes from outlets you choose, not from an aggregator. `lambda/src/conf
 The display cannot be clicked, so a headline has to say something on its own. Twice a day, at 5:45 AM and 4:45 PM, a schedule (`terraform/news-schedule.tf`) runs the news edition job:
 
 1. It reads every outlet and keeps stories from the last 30 hours, usually 200 to 300 of them.
-2. The AI chooses up to eight and puts the most important first. It leaves out teasers, galleries and lists, and keeps one headline per event. It only chooses: headlines are shown as the outlet wrote them. The instructions are in `lambda/src/services/headline-picker.service.ts`.
+2. The word rules in `lambda/src/utils/headline-rules.ts` drop obvious teasers, then Claude chooses up to eight and puts the most important first. It leaves out teasers, galleries and lists, and keeps one headline per event. It only chooses: headlines are shown as the outlet wrote them. The instructions are in `lambda/src/services/headline-picker.service.ts`.
 3. The result is saved in `/life-display/news-edition`.
 
 Every display refresh reads the saved edition and never calls the AI.
 
-- If the AI cannot be asked, the word rules in `lambda/src/utils/headline-rules.ts` choose instead.
+- If Claude cannot be asked, the word rules choose on their own.
 - If there is no edition from the last 20 hours, the outlets marked `backup` are read directly and the word rules are used.
 - To change what can be chosen, edit the list of outlets and push. An outlet that cannot be reached is left out.
 - To make a new edition now: `aws lambda invoke --function-name <lambda_function_name output> --cli-binary-format raw-in-base64-out --payload '{"job":"news-edition"}' out.json`
@@ -64,6 +64,7 @@ No secret is stored in this repo, in a git-ignored file, or in a Terraform varia
 |-----------|--------|---------|
 | `/life-display/openweather-api-key` | You, by hand | Lambda, at runtime |
 | `/life-display/special-days` | You, by hand | Lambda, at runtime |
+| `/life-display/anthropic-api-key` | You, by hand | Lambda, at runtime |
 | `/life-display/news-edition` | Lambda, twice a day | Lambda, at runtime |
 | `/life-display/wifi-ssid` | You, by hand | Firmware `scripts/gen-secrets.ps1` |
 | `/life-display/wifi-password` | You, by hand | Firmware `scripts/gen-secrets.ps1` |

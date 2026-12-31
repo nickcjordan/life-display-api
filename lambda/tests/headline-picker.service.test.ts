@@ -1,9 +1,14 @@
-const sendMock = jest.fn();
+const createMock = jest.fn();
+const clientOptions = jest.fn();
 
-jest.mock('@aws-sdk/client-bedrock-runtime', () => ({
-  BedrockRuntimeClient: jest.fn(() => ({ send: sendMock })),
-  InvokeModelCommand: jest.fn((input) => ({ input })),
+jest.mock('@anthropic-ai/sdk', () => ({
+  __esModule: true,
+  default: jest.fn((options) => {
+    clientOptions(options);
+    return { messages: { create: createMock } };
+  }),
 }));
+jest.mock('../src/services/secrets.service', () => ({ getSecret: jest.fn(async () => 'test-key') }));
 
 import { pickHeadlines } from '../src/services/headline-picker.service';
 import { NewsArticle } from '../src/models/news';
@@ -18,20 +23,25 @@ const candidates: NewsArticle[] = Array.from({ length: 6 }, (_, i) => ({
 }));
 
 function answer(text: string, stopReason = 'end_turn'): void {
-  const body = { stop_reason: stopReason, content: [{ type: 'thinking', thinking: '' }, { type: 'text', text }] };
-  sendMock.mockResolvedValue({ body: new TextEncoder().encode(JSON.stringify(body)) });
+  createMock.mockResolvedValue({
+    stop_reason: stopReason,
+    content: [{ type: 'thinking', thinking: '' }, { type: 'text', text }],
+    usage: { input_tokens: 1, output_tokens: 1 },
+  });
 }
 
 describe('pickHeadlines', () => {
-  beforeEach(() => sendMock.mockReset());
+  beforeEach(() => createMock.mockReset());
 
   it('returns the picked articles unchanged, in the order picked', async () => {
     answer('{"picks":[4,1,6]}');
     expect(await pickHeadlines(candidates, 8)).toEqual([candidates[3], candidates[0], candidates[5]]);
 
-    const body = JSON.parse(sendMock.mock.calls[0][0].input.body);
-    expect(body.messages[0].content).toContain('Choose 8 headlines');
-    expect(body.messages[0].content).toContain('Headline 6');
+    expect(clientOptions).toHaveBeenCalledWith(expect.objectContaining({ apiKey: 'test-key' }));
+    const { content } = createMock.mock.calls[0][0].messages[0];
+    expect(content).toContain('Choose 8 headlines');
+    expect(content).toContain('\n6 | Alpha | World | Headline 6');
+    expect(content).not.toContain('word word');
   });
 
   it('ignores ids that are unknown or repeated, and extra picks', async () => {
