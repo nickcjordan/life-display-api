@@ -39,6 +39,13 @@ function label(name: string, kind: SpecialDay['kind']): string {
   return `${name}'s birthday`;
 }
 
+/** The ones that fall on the day it is in this time zone. */
+export function specialDaysOn(days: SpecialDay[], now: Date, timeZone: string): SpecialDay[] {
+  const month = Number(now.toLocaleDateString('en-US', { month: 'numeric', timeZone }));
+  const day = Number(now.toLocaleDateString('en-US', { day: 'numeric', timeZone }));
+  return days.filter((special) => special.month === month && special.day === day);
+}
+
 /**
  * The special days, or null if they could not be read. Null tells the display
  * to keep the ones it has, where an empty list would clear them.
