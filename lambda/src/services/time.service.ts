@@ -1,4 +1,5 @@
 import { TimeResponse } from '../models/time';
+import { getSpecialDays } from './special-days.service';
 import { logger } from '../utils/logger';
 
 const TIMEZONE = process.env.TIMEZONE || 'America/Chicago';
@@ -40,6 +41,7 @@ export class TimeService {
         time24h: this.formatTime24h(now),
         timezone: TIMEZONE,
         timestamp: now.toISOString(),
+        specialDays: await getSpecialDays(),
       };
 
       logger.info('Time data generated successfully', {
