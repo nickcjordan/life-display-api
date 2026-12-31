@@ -4,13 +4,19 @@ jest.mock('../src/services/weather.service', () => ({
 jest.mock('../src/services/news.service', () => ({
   newsService: { getNewsData: jest.fn() },
 }));
+jest.mock('../src/services/special-days.service', () => ({
+  ...jest.requireActual('../src/services/special-days.service'),
+  getSpecialDays: jest.fn(),
+}));
 
+import { getSpecialDays } from '../src/services/special-days.service';
 import { homeService } from '../src/services/home.service';
 import { weatherService } from '../src/services/weather.service';
 import { newsService } from '../src/services/news.service';
 
 const getWeather = weatherService.getWeatherData as jest.Mock;
 const getNews = newsService.getNewsData as jest.Mock;
+const getDays = getSpecialDays as jest.Mock;
 
 // 3:07 PM on Tuesday 29 December 2026 in America/Chicago.
 const NOW = new Date('2026-12-29T21:07:00.000Z');
@@ -59,6 +65,28 @@ describe('homeService', () => {
     getNews.mockReset();
     getWeather.mockResolvedValue(weatherFixture());
     getNews.mockResolvedValue(newsFixture());
+    getDays.mockReset();
+    getDays.mockResolvedValue([]);
+  });
+
+  it("carries only today's birthdays and anniversaries, by the local date", async () => {
+    const alex = { month: 12, day: 29, kind: 'birthday', label: "Alex's birthday" };
+    const sam = { month: 12, day: 30, kind: 'birthday', label: "Sam's birthday" };
+    const plain = await homeService.getHomeData(NOW);
+    getDays.mockResolvedValue([alex, sam]);
+
+    const home = await homeService.getHomeData(NOW);
+    expect(home.today).toEqual([alex]);
+    expect(home.contentHash).not.toBe(plain.contentHash);
+    // 11 PM in Texas, when it is already the 30th in UTC
+    expect((await homeService.getHomeData(new Date('2026-12-30T05:00:00Z'))).today).toEqual([alex]);
+  });
+
+  it('still answers when the special days cannot be read', async () => {
+    getDays.mockResolvedValue(null);
+    const home = await homeService.getHomeData(NOW);
+    expect(home.today).toBeNull();
+    expect(home.weather).not.toBeNull();
   });
 
   it('gives the local date and time', async () => {

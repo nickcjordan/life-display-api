@@ -12,7 +12,7 @@ One TypeScript Lambda sits behind API Gateway and serves three endpoints. Everyt
 | `GET /weather/scene` | A picture of the current weather for the top of the weather screen, as raw ink data. See [Weather scene](#weather-scene). Send `Accept: application/octet-stream`; without it the bytes come back as base64 text |
 | `GET /time` | Current time, date, greeting (e.g., "Good afternoon"), birthdays and anniversaries |
 | `GET /news` | Eight headlines with a short description, taken in turn from the outlets in `lambda/src/config/news-sources.ts` |
-| `GET /home` | The home dashboard in one small response: date, current weather, the first weather alert if there is one, the next twelve hours in two-hour steps, tomorrow, and the top three headlines. Carries a `contentHash` that changes only when something shown changes |
+| `GET /home` | The home dashboard in one small response: date, current weather, the first weather alert if there is one, the next twelve hours in two-hour steps, tomorrow, the top three headlines, and any birthday or anniversary that falls today. Carries a `contentHash` that changes only when something shown changes |
 
 All endpoints require the `x-api-key` header.
 

@@ -3,6 +3,7 @@ import { HomeResponse, HomeWeather, HomeHour, HomeHeadline } from '../models/hom
 import { WeatherResponse } from '../models/weather';
 import { weatherService } from './weather.service';
 import { newsService } from './news.service';
+import { getSpecialDays, specialDaysOn } from './special-days.service';
 import { highlightsFor } from './outlook';
 import { sceneStage } from './scene.service';
 import { logger } from '../utils/logger';
@@ -21,10 +22,14 @@ export class HomeService {
    * (`weather: null` or `headlines: []`). If both fail, this throws.
    */
   async getHomeData(now: Date = new Date()): Promise<HomeResponse> {
+    // getSpecialDays never fails: it answers null instead
+    const specialDaysRequest = getSpecialDays();
     const [weatherResult, newsResult] = await Promise.allSettled([
       weatherService.getWeatherData(now),
       newsService.getNewsData(now),
     ]);
+    const specialDays = await specialDaysRequest;
+    const today = specialDays && specialDaysOn(specialDays, now, TIMEZONE);
 
     if (weatherResult.status === 'rejected' && newsResult.status === 'rejected') {
       throw new Error('Weather and news are both unavailable');
@@ -56,13 +61,14 @@ export class HomeService {
     };
 
     const contentHash = createHash('sha1')
-      .update(JSON.stringify({ date, weather, scene, headlines }))
+      .update(JSON.stringify({ date, today, weather, scene, headlines }))
       .digest('hex')
       .slice(0, 12);
 
     return {
       viewType: 'home',
       date,
+      today,
       weather,
       headlines,
       contentHash,

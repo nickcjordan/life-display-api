@@ -3,9 +3,16 @@
  * default screen shows, so the device makes a single request.
  */
 
+import { SpecialDay } from './time';
+
 export interface HomeResponse {
   viewType: 'home';
   date: HomeDate;
+  /**
+   * Birthdays and anniversaries that fall today, usually none. Null if they
+   * could not be read. The display works out holidays itself.
+   */
+  today: SpecialDay[] | null;
   /** null when the weather provider could not be reached. */
   weather: HomeWeather | null;
   /** Empty when the news provider could not be reached. */
