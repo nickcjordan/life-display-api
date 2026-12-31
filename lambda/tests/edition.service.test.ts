@@ -16,11 +16,11 @@ const hoursLater = (hours: number) => new Date(NOW.getTime() + hours * 60 * 60 *
 function edition(descriptionLength: number): Edition {
   return {
     createdAt: NOW.toISOString(),
-    articles: Array.from({ length: 8 }, (_, i) => ({
+    articles: Array.from({ length: 12 }, (_, i) => ({
       title: `A headline of ordinary length, about as long as most of them are, number ${i + 1}`,
       description: 'word '.repeat(descriptionLength / 5).trim(),
       source: 'Texas Tribune',
-      topic: 'Tech and science',
+      topic: ['National', 'World', 'Texas', 'Tech and science'][i % 4],
       url: 'https://example.com/' + 'x'.repeat(150),
       publishedAt: NOW.toISOString(),
     })),
@@ -33,20 +33,22 @@ describe('news edition', () => {
     clearEditionCache();
   });
 
-  it('fits in one parameter, shortening descriptions only when it must', () => {
-    expect((JSON.parse(serialiseEdition(edition(100))) as Edition).articles[0].description).toHaveLength(99);
+  it('fits in one parameter, with a description for the first story of each topic', () => {
+    expect((JSON.parse(serialiseEdition(edition(260))) as Edition).articles.map((a) => a.description.length)).toEqual([
+      259, 259, 259, 259, 0, 0, 0, 0, 0, 0, 0, 0,
+    ]);
 
-    const long = serialiseEdition(edition(400));
+    const long = serialiseEdition(edition(800));
     expect(Buffer.byteLength(long)).toBeLessThanOrEqual(4096);
     const { articles } = JSON.parse(long) as Edition;
-    expect(articles).toHaveLength(8);
-    expect(articles[7].description).toMatch(/word\.\.\.$/);
-    expect(articles[7].description.length).toBeGreaterThan(150);
+    expect(articles).toHaveLength(12);
+    expect(articles[3].description).toMatch(/word\.\.\.$/);
+    expect(articles[3].description.length).toBeGreaterThan(150);
   });
 
   it('is read once, then reused for five minutes', async () => {
     sendMock.mockResolvedValue({ Parameter: { Value: serialiseEdition(edition(100)) } });
-    expect((await readEdition(NOW))?.articles).toHaveLength(8);
+    expect((await readEdition(NOW))?.articles).toHaveLength(12);
     await readEdition(new Date(NOW.getTime() + 4 * 60 * 1000));
     expect(sendMock).toHaveBeenCalledTimes(1);
     await readEdition(new Date(NOW.getTime() + 6 * 60 * 1000));

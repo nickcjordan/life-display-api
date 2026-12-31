@@ -22,15 +22,21 @@ const DESCRIPTION_STEP = 20;
 const client = new SSMClient({});
 let cached: { edition: Edition; readAt: number } | null = null;
 
-/** Shortens the descriptions evenly until the edition fits in one parameter. */
+/**
+ * Makes the edition fit in one parameter. The display shows a description only
+ * for the first story of each topic, so the others go without; if that is not
+ * enough, the rest are shortened evenly.
+ */
 export function serialiseEdition(edition: Edition): string {
+  const topics = new Set<string>();
+  const leads = edition.articles.map((article) => !topics.has(article.topic) && !!topics.add(article.topic));
   let limit = Math.max(0, ...edition.articles.map((article) => article.description.length));
   for (;;) {
-    const articles = edition.articles.map((article) => ({
+    const articles = edition.articles.map((article, index) => ({
       ...article,
       // The display does not use links, and they are long
       url: '',
-      description: shorten(article.description, limit),
+      description: leads[index] ? shorten(article.description, limit) : '',
     }));
     const value = JSON.stringify({ ...edition, articles });
     if (Buffer.byteLength(value) <= MAX_VALUE_BYTES) return value;

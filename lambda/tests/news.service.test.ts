@@ -70,7 +70,7 @@ describe('newsService', () => {
     newsService.clearCache();
   });
 
-  it('takes one story from each outlet in turn, eight in all', async () => {
+  it('takes one story from each outlet in turn, twelve in all', async () => {
     serve({ alpha: feed(numbered('Alpha', 5)), beta: feed(numbered('Beta', 5)), gamma: feed(numbered('Gamma', 5)) });
 
     const news = await newsService.getNewsData(NOW);
@@ -86,6 +86,10 @@ describe('newsService', () => {
       'Gamma story 2',
       'Alpha story 3',
       'Beta story 3',
+      'Gamma story 3',
+      'Alpha story 4',
+      'Beta story 4',
+      'Gamma story 4',
     ]);
   });
 
@@ -257,10 +261,10 @@ describe('newsService', () => {
     });
 
     it('drops obvious teasers before asking the AI', async () => {
-      serve({ alpha: feed([{ title: 'Why is the sky blue?' }, ...numbered('Alpha', 9)]), beta: 500, gamma: 500, delta: 500 });
-      pickMock.mockImplementation(async (all: NewsArticle[]) => all.slice(0, 8));
+      serve({ alpha: feed([{ title: 'Why is the sky blue?' }, ...numbered('Alpha', 13)]), beta: 500, gamma: 500, delta: 500 });
+      pickMock.mockImplementation(async (all: NewsArticle[]) => all.slice(0, 12));
       await newsService.publishEdition(NOW);
-      expect(pickMock.mock.calls[0][0]).toHaveLength(9);
+      expect(pickMock.mock.calls[0][0]).toHaveLength(13);
     });
 
     it('uses the word rules when the AI fails or picks too few', async () => {
@@ -268,7 +272,7 @@ describe('newsService', () => {
         everyOutlet();
         saveMock.mockClear();
         pickMock.mockReturnValueOnce(answer);
-        expect(await newsService.publishEdition(NOW)).toEqual({ chosenBy: 'rules', headlines: 8 });
+        expect(await newsService.publishEdition(NOW)).toEqual({ chosenBy: 'rules', headlines: 12 });
         expect(saveMock).toHaveBeenCalledTimes(1);
       }
     });

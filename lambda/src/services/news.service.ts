@@ -7,7 +7,7 @@ import { logger } from '../utils/logger';
 import { readEdition, saveEdition } from './edition.service';
 import { pickHeadlines } from './headline-picker.service';
 
-const NEWS_MAX_ARTICLES = 8;
+const NEWS_MAX_ARTICLES = 12;
 const DESCRIPTION_MAX_LENGTH = 260;
 const FEED_TIMEOUT_MS = 6000;
 /** An edition is chosen from stories at most this old, and this many per feed. */
@@ -79,7 +79,7 @@ export class NewsService {
     let chosenBy: 'ai' | 'rules' = 'ai';
     let articles: NewsArticle[] = [];
     try {
-      articles = await pickHeadlines(candidates, NEWS_MAX_ARTICLES);
+      articles = await pickHeadlines(candidates, NEWS_MAX_ARTICLES, now);
       if (articles.length < Math.min(MIN_PICKS, candidates.length)) {
         throw new Error(`Only ${articles.length} headlines picked`);
       }

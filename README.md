@@ -11,7 +11,7 @@ One TypeScript Lambda sits behind API Gateway and serves three endpoints. Everyt
 | `GET /weather` | Current conditions, 24-hour hourly forecast, 8-day daily forecast, and any official weather alerts that have not ended |
 | `GET /weather/scene` | A picture of the current weather for the top of the weather screen, as raw ink data. See [Weather scene](#weather-scene). Send `Accept: application/octet-stream`; without it the bytes come back as base64 text |
 | `GET /time` | Current time, date, greeting (e.g., "Good afternoon"), birthdays and anniversaries |
-| `GET /news` | Up to eight headlines with a short description, from the current news edition. See [News](#news) |
+| `GET /news` | Up to twelve headlines, the first of each topic with a short description, from the current news edition. See [News](#news) |
 | `GET /home` | The home dashboard in one small response: date, current weather, the first weather alert if there is one, the next twelve hours in two-hour steps, tomorrow, the top three headlines, and any birthday or anniversary that falls today. Carries a `contentHash` that changes only when something shown changes |
 
 All endpoints require the `x-api-key` header.
@@ -45,7 +45,7 @@ The news comes from outlets you choose, not from an aggregator. `lambda/src/conf
 The display cannot be clicked, so a headline has to say something on its own. Twice a day, at 5:45 AM and 4:45 PM, a schedule (`terraform/news-schedule.tf`) runs the news edition job:
 
 1. It reads every outlet and keeps stories from the last 30 hours, usually 200 to 300 of them.
-2. The word rules in `lambda/src/utils/headline-rules.ts` drop obvious teasers, then Claude chooses up to eight and puts the most important first. It leaves out teasers, galleries and lists, and keeps one headline per event. It only chooses: headlines are shown as the outlet wrote them. The instructions are in `lambda/src/services/headline-picker.service.ts`.
+2. The word rules in `lambda/src/utils/headline-rules.ts` drop obvious teasers, then Claude chooses twelve, three on each of four topics, and puts the most important first. It leaves out teasers, galleries and lists, and keeps one headline per event. It only chooses: headlines are shown as the outlet wrote them. The instructions are in `lambda/src/services/headline-picker.service.ts`.
 3. The result is saved in `/life-display/news-edition`.
 
 Every display refresh reads the saved edition and never calls the AI.
