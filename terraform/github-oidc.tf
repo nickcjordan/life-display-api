@@ -34,6 +34,7 @@ locals {
   account_id         = data.aws_caller_identity.current.account_id
   deploy_role_name   = "life-display-github-deploy"
   lambda_role_arn    = "arn:aws:iam::${local.account_id}:role/${var.project_name}-lambda-execution-role"
+  schedule_role_arn  = "arn:aws:iam::${local.account_id}:role/${var.project_name}-news-schedule-role"
   deploy_role_arn    = "arn:aws:iam::${local.account_id}:role/${local.deploy_role_name}"
   log_group_prefix   = "arn:aws:logs:${var.aws_region}:${local.account_id}:log-group"
   managed_ssm_params = "${local.ssm_arn_prefix}${var.ssm_prefix}/api-*"
@@ -136,7 +137,14 @@ resource "aws_iam_role_policy" "github_deploy" {
           "iam:GetRole", "iam:ListRolePolicies", "iam:ListAttachedRolePolicies",
           "iam:GetRolePolicy", "iam:ListInstanceProfilesForRole",
         ]
-        Resource = local.lambda_role_arn
+        Resource = [local.lambda_role_arn, local.schedule_role_arn]
+      },
+      # Read only, like the roles: news-schedule.tf is applied by hand.
+      {
+        Sid      = "ReadNewsSchedule"
+        Effect   = "Allow"
+        Action   = "scheduler:GetSchedule"
+        Resource = "arn:aws:scheduler:${var.aws_region}:${local.account_id}:schedule/default/${var.project_name}-news-edition"
       },
       {
         Sid       = "PassExecutionRoleToLambda"

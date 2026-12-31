@@ -4,16 +4,22 @@ import { timeHandler } from './handlers/time';
 import { newsHandler } from './handlers/news';
 import { homeHandler } from './handlers/home';
 import { sceneHandler } from './handlers/scene';
+import { isNewsEditionEvent, newsEditionHandler, NewsEditionEvent, NewsEditionResult } from './handlers/news-edition';
 import { corsPreflightResponse, errorResponse } from './utils/response';
 import { logger } from './utils/logger';
 
 /**
- * Main Lambda handler - routes requests to appropriate handlers
+ * Main Lambda handler - runs the scheduled news edition, and routes API
+ * requests to their handlers
  */
+export async function handler(event: APIGatewayProxyEvent, context: Context): Promise<APIGatewayProxyResult>;
+export async function handler(event: NewsEditionEvent, context: Context): Promise<NewsEditionResult>;
 export async function handler(
-  event: APIGatewayProxyEvent,
+  event: APIGatewayProxyEvent | NewsEditionEvent,
   context: Context
-): Promise<APIGatewayProxyResult> {
+): Promise<APIGatewayProxyResult | NewsEditionResult> {
+  if (isNewsEditionEvent(event)) return newsEditionHandler();
+
   logger.info('Lambda invocation', {
     requestId: context.awsRequestId,
     httpMethod: event.httpMethod,

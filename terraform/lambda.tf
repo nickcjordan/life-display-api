@@ -46,6 +46,29 @@ resource "aws_iam_role_policy" "lambda_read_secrets" {
   })
 }
 
+# Let the Lambda save and read the current news edition, and read the
+# Anthropic API key it uses to have Claude choose the headlines.
+resource "aws_iam_role_policy" "lambda_news_edition" {
+  name = "${var.project_name}-news-edition"
+  role = aws_iam_role.lambda_execution.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["ssm:GetParameter", "ssm:PutParameter"]
+        Resource = "${local.ssm_arn_prefix}${local.ssm_news_edition}"
+      },
+      {
+        Effect   = "Allow"
+        Action   = "ssm:GetParameter"
+        Resource = "${local.ssm_arn_prefix}${local.ssm_anthropic_api_key}"
+      },
+    ]
+  })
+}
+
 # Archive Lambda deployment package
 #
 # The file mode is fixed so the zip, and so its hash, is the same wherever it
@@ -73,6 +96,8 @@ resource "aws_lambda_function" "config_handler" {
     variables = {
       OPENWEATHER_API_KEY_PARAM           = local.ssm_openweather_api_key
       SPECIAL_DAYS_PARAM                  = local.ssm_special_days
+      NEWS_EDITION_PARAM                  = local.ssm_news_edition
+      ANTHROPIC_API_KEY_PARAM             = local.ssm_anthropic_api_key
       LATITUDE                            = var.latitude
       LONGITUDE                           = var.longitude
       LOCATION_NAME                       = var.location_name
