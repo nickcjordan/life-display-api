@@ -33,9 +33,9 @@ function answer(text: string, stopReason = 'end_turn'): void {
 describe('pickHeadlines', () => {
   beforeEach(() => createMock.mockReset());
 
-  it('returns the picked articles unchanged, in the order picked', async () => {
-    answer('{"picks":[4,1,6]}');
-    expect(await pickHeadlines(candidates, 8)).toEqual([candidates[3], candidates[0], candidates[5]]);
+  it('returns the picked articles in the order picked, under the topic given', async () => {
+    answer('{"picks":[{"id":4,"topic":"Texas"},{"id":1,"topic":"World"},{"id":6,"topic":"Gossip"}]}');
+    expect(await pickHeadlines(candidates, 8)).toEqual([{ ...candidates[3], topic: 'Texas' }, candidates[0], candidates[5]]);
 
     expect(clientOptions).toHaveBeenCalledWith(expect.objectContaining({ apiKey: 'test-key' }));
     const { content } = createMock.mock.calls[0][0].messages[0];
@@ -45,7 +45,8 @@ describe('pickHeadlines', () => {
   });
 
   it('ignores ids that are unknown or repeated, and extra picks', async () => {
-    answer('{"picks":[2,2,0,99,-1,"3",5,1,3]}');
+    const ids = [2, 2, 0, 99, -1, '3', 5, 1, 3];
+    answer(JSON.stringify({ picks: ids.map((id) => ({ id, topic: 'World' })) }));
     const picked = await pickHeadlines(candidates, 3);
     expect(picked.map((article) => article.title)).toEqual(['Headline 2', 'Headline 5', 'Headline 1']);
   });

@@ -14,6 +14,9 @@ const MODEL = 'claude-haiku-5-5';
 const REQUEST_TIMEOUT_MS = 35_000;
 const MAX_RETRIES = 1;
 
+/** The news screen has four sections, one per topic, with room for two stories in each. */
+const TOPICS = ['National', 'World', 'Texas', 'Business', 'Tech and science'];
+
 const INSTRUCTIONS = `You are the editor of a small e-ink display on the wall of a home in North Texas. Choose the headlines it shows until the next edition, about half a day from now.
 
 The reader sees only the headline. They cannot click it and will not look the story up elsewhere. So a headline qualifies only if, read alone, it tells them a specific piece of news: what happened, was decided, was found or is expected.
@@ -28,7 +31,9 @@ Never choose:
 
 From those that qualify, choose what a curious adult here would most want to know, most important first. Weigh how many people it affects, how much it matters to someone living in the Dallas area, and how new it is. The first three get the most prominent place, so they should be the day's most significant news on three different subjects.
 
-Aim for a mix: major national and world news, at least one Texas or Dallas-area story, and technology, science or business. Judge importance and clarity, not which political side a story favours.
+Give each choice the topic it is about, whichever section the outlet filed it under: National is United States news, World is news from other countries, and Texas includes the Dallas area. The display has four sections with room for two stories each, so use four topics with two headlines in each. Texas is always one of them. If a topic has no second headline that qualifies, choose one from another of the four instead.
+
+Judge importance and clarity, not which political side a story favours.
 
 Several outlets often report the same event in different words. Choose only one headline per event: the clearest and most specific.
 
@@ -39,8 +44,13 @@ const ANSWER_SCHEMA = {
   properties: {
     picks: {
       type: 'array',
-      items: { type: 'integer' },
-      description: 'ids of the chosen headlines, most important first',
+      description: 'the chosen headlines, most important first',
+      items: {
+        type: 'object',
+        properties: { id: { type: 'integer' }, topic: { type: 'string', enum: TOPICS } },
+        required: ['id', 'topic'],
+        additionalProperties: false,
+      },
     },
   },
   required: ['picks'],
@@ -77,20 +87,22 @@ export async function pickHeadlines(candidates: NewsArticle[], count: number): P
   }
 
   const text = answer.content.find((block) => block.type === 'text')?.text ?? '';
-  const { picks } = JSON.parse(text) as { picks?: unknown };
+  const { picks } = JSON.parse(text) as { picks?: { id: number; topic: string }[] };
   if (!Array.isArray(picks)) throw new Error('Headline model gave no picks');
 
   // An id that is not in the list, or is repeated, is ignored
-  const chosen = [...new Set(picks)]
-    .map((id) => (Number.isInteger(id) ? candidates[(id as number) - 1] : undefined))
-    .filter((article): article is NewsArticle => article !== undefined)
-    .slice(0, count);
+  const chosen = new Map<number, NewsArticle>();
+  for (const { id, topic } of picks) {
+    const article = Number.isInteger(id) ? candidates[id - 1] : undefined;
+    if (!article || chosen.has(id) || chosen.size === count) continue;
+    chosen.set(id, { ...article, topic: TOPICS.includes(topic) ? topic : article.topic });
+  }
 
   logger.info('Headlines picked', {
     candidates: candidates.length,
-    picked: chosen.length,
+    picked: chosen.size,
     inputTokens: answer.usage.input_tokens,
     outputTokens: answer.usage.output_tokens,
   });
-  return chosen;
+  return [...chosen.values()];
 }
